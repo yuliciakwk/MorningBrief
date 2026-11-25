@@ -1,0 +1,75 @@
+import Foundation
+
+/// Reads and writes data that the app and the widget share through the App Group.
+///
+/// - Progress (XP, streak, read stories) lives in the App Group's UserDefaults.
+/// - The brief itself is a JSON file in the App Group's shared folder.
+nonisolated enum SharedStore {
+    static let appGroupID = "group.com.yulikwok.morningbrief"
+
+    private static let progressKey = "progress.v1"
+    private static let briefFile = "brief.json"
+    private static let previousBriefFile = "brief-previous.json"
+
+    /// `UserDefaults(suiteName:)` points at the App Group's settings instead of the app's own.
+    /// Falls back to the app's own defaults if the App Group isn't set up (e.g. unsigned builds).
+    static var defaults: UserDefaults {
+        UserDefaults(suiteName: appGroupID) ?? .standard
+    }
+
+    /// The shared folder both targets can read. Falls back to the app's own container.
+    static var containerURL: URL {
+        if let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupID) {
+            return url
+        }
+        let fallback = URL.applicationSupportDirectory.appending(path: "MorningBrief", directoryHint: .isDirectory)
+        try? FileManager.default.createDirectory(at: fallback, withIntermediateDirectories: true)
+        return fallback
+    }
+
+    // MARK: - Progress
+
+    static func loadProgress() -> ProgressState {
+        guard let data = defaults.data(forKey: progressKey),
+              let progress = try? JSONDecoder().decode(ProgressState.self, from: data)
+        else { return ProgressState() }
+        return progress
+    }
+
+    static func saveProgress(_ progress: ProgressState) {
+        guard let data = try? JSONEncoder().encode(progress) else { return }
+        defaults.set(data, forKey: progressKey)
+    }
+
+    // MARK: - Brief cache
+
+    /// The most recent brief, or nil if nothing has been fetched yet.
+    static func loadBrief() -> Brief? { load(briefFile) }
+
+    /// The brief before the current one ("read yesterday's brief").
+    static func loadPreviousBrief() -> Brief? { load(previousBriefFile) }
+
+    /// Saves a new brief. If it's for a new day, the old one is kept as the previous brief.
+    static func saveBrief(_ brief: Brief) {
+        if let current = loadBrief(), current.day != brief.day, current.kind != .sample {
+            write(current, to: previousBriefFile)
+        }
+        write(brief, to: briefFile)
+    }
+
+    private static func load(_ file: String) -> Brief? {
+        let url = containerURL.appending(path: file)
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try? decoder.decode(Brief.self, from: data)
+    }
+
+    private static func write(_ brief: Brief, to file: String) {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        guard let data = try? encoder.encode(brief) else { return }
+        try? data.write(to: containerURL.appending(path: file), options: .atomic)
+    }
+}

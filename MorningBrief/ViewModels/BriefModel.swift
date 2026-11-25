@@ -15,7 +15,10 @@ enum Screen: Hashable {
 @Observable
 final class BriefModel {
     var brief: Brief = SampleData.brief()
-    var progress = ProgressState()
+    /// Saved to the App Group every time it changes, so the widget sees it and it survives relaunch.
+    var progress: ProgressState {
+        didSet { SharedStore.saveProgress(progress) }
+    }
     var screen: Screen = .overview
     /// Used to slide new screens in from the right (forward) or the left (back).
     var isNavigatingBack = false
@@ -25,6 +28,11 @@ final class BriefModel {
     var isKeyboardSelecting = false
     /// Bumped each time the popover opens, so the root view can take keyboard focus again.
     var panelOpenCount = 0
+
+    init() {
+        progress = SharedStore.loadProgress()
+        restorePosition()
+    }
 
     // MARK: - Derived values (computed from the stored ones above)
 
@@ -112,6 +120,36 @@ final class BriefModel {
     private func go(to newScreen: Screen, back: Bool = false) {
         isNavigatingBack = back
         screen = newScreen
+        savePosition()
+    }
+
+    // MARK: - Resume where you left off
+
+    private func savePosition() {
+        let resume: ProgressState.Resume = switch screen {
+        case .overview: .init(briefID: brief.id, screen: "overview", storyIndex: selectedIndex)
+        case .story(let index): .init(briefID: brief.id, screen: "story", storyIndex: index)
+        case .done: .init(briefID: brief.id, screen: "done", storyIndex: 0)
+        }
+        progress.resume = resume
+    }
+
+    /// Goes back to the saved screen, but only if it belongs to the brief we're showing.
+    func restorePosition() {
+        guard let resume = progress.resume, resume.briefID == brief.id else {
+            screen = .overview
+            selectedIndex = 0
+            return
+        }
+        switch resume.screen {
+        case "story" where stories.indices.contains(resume.storyIndex):
+            screen = .story(resume.storyIndex)
+        case "done":
+            screen = .done
+        default:
+            screen = .overview
+            selectedIndex = stories.indices.contains(resume.storyIndex) ? resume.storyIndex : 0
+        }
     }
 
     private func markRead(_ index: Int) {
