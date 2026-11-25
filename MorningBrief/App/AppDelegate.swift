@@ -5,7 +5,7 @@ import SwiftUI
 ///
 /// We use AppKit here instead of SwiftUI's `MenuBarExtra` because we need to open the panel
 /// from code (from the widget's URL and the global hotkey), and `MenuBarExtra` can't do that.
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var statusItem: NSStatusItem!
     private let popover = NSPopover()
     let model = BriefModel()
@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func setUpPopover() {
         // `.transient` closes the popover when you click anywhere outside it.
         popover.behavior = .transient
+        popover.delegate = self
         popover.animates = true
         popover.contentSize = Theme.panelSize
         popover.appearance = NSAppearance(named: .darkAqua) // dark mode only for v1
@@ -53,9 +54,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
+        model.panelDidOpen()
     }
 
     func closePanel() {
         popover.performClose(nil)
+    }
+
+    // NSPopoverDelegate: called however the popover closes (click outside, esc, hotkey).
+    func popoverDidClose(_ notification: Notification) {
+        model.panelDidClose()
     }
 }

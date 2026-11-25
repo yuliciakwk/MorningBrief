@@ -21,6 +21,10 @@ final class BriefModel {
     var isNavigatingBack = false
     /// Which row the keyboard selection is on in the Overview list.
     var selectedIndex = 0
+    /// The selection highlight only shows once you've used ↑/↓, so it doesn't look like a stuck hover.
+    var isKeyboardSelecting = false
+    /// Bumped each time the popover opens, so the root view can take keyboard focus again.
+    var panelOpenCount = 0
 
     // MARK: - Derived values (computed from the stored ones above)
 
@@ -89,7 +93,18 @@ final class BriefModel {
 
     func moveSelection(by delta: Int) {
         guard !stories.isEmpty else { return }
-        selectedIndex = min(max(selectedIndex + delta, 0), stories.count - 1)
+        if isKeyboardSelecting {
+            selectedIndex = min(max(selectedIndex + delta, 0), stories.count - 1)
+        }
+        isKeyboardSelecting = true // the first press just shows the highlight
+    }
+
+    func panelDidOpen() {
+        panelOpenCount += 1
+    }
+
+    func panelDidClose() {
+        isKeyboardSelecting = false
     }
 
     // MARK: - Private helpers

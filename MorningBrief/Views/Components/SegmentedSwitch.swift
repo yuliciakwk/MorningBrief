@@ -35,8 +35,17 @@ struct SegmentedSwitch: View {
                 }
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SegmentButtonStyle())
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// Gives each segment the same hover, press, focus and cursor behaviour as other buttons.
+private struct SegmentButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        InteractiveButton(configuration: configuration, cornerRadius: 9, pressedScale: 0.98) { _ in
+            configuration.label
+        }
     }
 }
 

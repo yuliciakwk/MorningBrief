@@ -56,7 +56,7 @@ struct OverviewView: View {
                 Button { model.open(index) } label: {
                     StoryRow(story: story, isRead: model.isRead(story))
                 }
-                .buttonStyle(RowButtonStyle(isSelected: index == model.selectedIndex))
+                .buttonStyle(RowButtonStyle(isSelected: model.isKeyboardSelecting && index == model.selectedIndex))
             }
         }
     }
