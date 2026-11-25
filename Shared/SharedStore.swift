@@ -1,15 +1,22 @@
 import Foundation
+import os
 
 /// Reads and writes data that the app and the widget share through the App Group.
 ///
 /// - Progress (XP, streak, read stories) lives in the App Group's UserDefaults.
 /// - The brief itself is a JSON file in the App Group's shared folder.
 nonisolated enum SharedStore {
-    static let appGroupID = "group.com.yulikwok.morningbrief"
+    /// Read from Info.plist (MBAppGroupID), which the build fills in from the same setting as the
+    /// entitlements, so the app, the widget and the code can never disagree. "SU5466LHVD.com.yulikwok.morningbrief".
+    static let appGroupID = Bundle.main.object(forInfoDictionaryKey: "MBAppGroupID") as? String ?? ""
+    /// The group used before v1.0 (2): a plain "group." ID the widget wasn't allowed to open.
+    static let legacyAppGroupID = "group.com.yulikwok.morningbrief"
 
-    private static let progressKey = "progress.v1"
-    private static let briefFile = "brief.json"
-    private static let previousBriefFile = "brief-previous.json"
+    static let log = Logger(subsystem: "com.yulikwok.morningbrief", category: "AppGroup")
+
+    static let progressKey = "progress.v1"
+    static let briefFile = "brief.json"
+    static let previousBriefFile = "brief-previous.json"
 
     /// `UserDefaults(suiteName:)` points at the App Group's settings instead of the app's own.
     /// Falls back to the app's own defaults if the App Group isn't set up (e.g. unsigned builds).
@@ -19,12 +26,50 @@ nonisolated enum SharedStore {
 
     /// The shared folder both targets can read. Falls back to the app's own container.
     static var containerURL: URL {
-        if let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupID) {
-            return url
-        }
+        if let url = sharedContainerURL { return url }
         let fallback = URL.applicationSupportDirectory.appending(path: "MorningBrief", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: fallback, withIntermediateDirectories: true)
         return fallback
+    }
+
+    /// The App Group folder, or nil if this target isn't allowed into the group.
+    static var sharedContainerURL: URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupID)
+    }
+
+    /// Logs (Console.app, subsystem com.yulikwok.morningbrief) whether this target can reach the
+    /// shared folder and the brief file. Call once per launch in the app and per timeline in the widget.
+    static func logContainerStatus(_ target: String) {
+        guard let url = sharedContainerURL else {
+            log.error("\(target, privacy: .public): containerURL(forSecurityApplicationGroupIdentifier: \(appGroupID, privacy: .public)) returned nil. Using a private folder, so the app and widget will NOT share data.")
+            return
+        }
+        let path = url.appending(path: briefFile).path
+        let exists = FileManager.default.fileExists(atPath: path)
+        let readable = FileManager.default.isReadableFile(atPath: path)
+        log.notice("\(target, privacy: .public): App Group \(appGroupID, privacy: .public) → \(url.path, privacy: .public). brief.json exists: \(exists), readable: \(readable)")
+    }
+
+    /// One-time copy of the brief, progress and settings from the old group into the new one.
+    /// App only (the widget isn't entitled to the old group). Does nothing once the new group has data.
+    static func migrateFromLegacyGroupIfNeeded() {
+        let fm = FileManager.default
+        guard appGroupID != legacyAppGroupID,
+              let newURL = sharedContainerURL,
+              let oldURL = fm.containerURL(forSecurityApplicationGroupIdentifier: legacyAppGroupID),
+              !fm.fileExists(atPath: newURL.appending(path: briefFile).path),
+              defaults.object(forKey: progressKey) == nil
+        else { return }
+
+        for file in [briefFile, previousBriefFile] {
+            try? fm.copyItem(at: oldURL.appending(path: file), to: newURL.appending(path: file))
+        }
+        if let old = UserDefaults(suiteName: legacyAppGroupID) {
+            for key in [progressKey, useSampleDataKey, apiUsageKey] {
+                if let value = old.object(forKey: key) { defaults.set(value, forKey: key) }
+            }
+        }
+        log.notice("Copied brief and progress from \(legacyAppGroupID, privacy: .public) to \(appGroupID, privacy: .public)")
     }
 
     // MARK: - Progress
@@ -51,15 +96,22 @@ nonisolated enum SharedStore {
         set { defaults.set(newValue, forKey: useSampleDataKey) }
     }
 
-    /// What the widget should show: sample data in sample mode, otherwise the cached brief.
+    /// What the widget should show: sample data only when sample mode is switched on, or when
+    /// there's truly no brief file yet. (It used to treat "couldn't read the setting" as sample mode,
+    /// which hid the App Group problem.)
     static func briefForDisplay() -> Brief {
-        if useSampleDataSetting ?? true { return SampleData.brief() }
-        return loadBrief() ?? SampleData.brief()
+        if useSampleDataSetting == true { return SampleData.brief() }
+        if let brief = loadBrief() { return brief }
+        let path = containerURL.appending(path: briefFile).path
+        if FileManager.default.fileExists(atPath: path) {
+            log.error("brief.json exists at \(path, privacy: .public) but couldn't be read or decoded")
+        }
+        return SampleData.brief()
     }
 
     // MARK: - API usage
 
-    private static let apiUsageKey = "apiUsage.v1"
+    static let apiUsageKey = "apiUsage.v1"
 
     /// "yyyy-MM", the month the counter belongs to.
     private static func monthKey(for date: Date) -> String {

@@ -54,6 +54,7 @@ nonisolated struct Provider: TimelineProvider {
     /// switches editions on its own. The app also reloads the timeline after each new brief and
     /// each story you read.
     func getTimeline(in context: Context, completion: @escaping (Timeline<BriefEntry>) -> Void) {
+        SharedStore.logContainerStatus("Widget")
         let now = Date()
         let dates = [now] + Edition.widgetChangeTimes(after: now)
         completion(Timeline(entries: dates.map(entry(at:)), policy: .atEnd))

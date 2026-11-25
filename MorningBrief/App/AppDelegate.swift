@@ -1,7 +1,9 @@
 import AppKit
 import KeyboardShortcuts
 import Observation
+import os
 import SwiftUI
+import WidgetKit
 
 /// Owns the menu bar icon (NSStatusItem) and the panel (NSPopover).
 ///
@@ -10,9 +12,19 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var statusItem: NSStatusItem!
     private let popover = NSPopover()
-    let model = BriefModel()
+    let model: BriefModel
+    private let log = Logger(subsystem: "com.yulikwok.morningbrief", category: "Panel")
+
+    override init() {
+        // Before the model loads progress: move data over from the old App Group, then check access.
+        SharedStore.migrateFromLegacyGroupIfNeeded()
+        SharedStore.logContainerStatus("App")
+        model = BriefModel()
+        super.init()
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        WidgetCenter.shared.reloadAllTimelines() // the widget may have drawn sample data before the fix
         setUpStatusItem()
         setUpPopover()
         model.start()

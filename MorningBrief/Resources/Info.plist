@@ -35,5 +35,7 @@
 	<string>public.app-category.news</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>MBAppGroupID</key>
+	<string>$(MB_APP_GROUP)</string>
 </dict>
 </plist>
