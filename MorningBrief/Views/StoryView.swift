@@ -1,35 +1,26 @@
+import AppKit
 import SwiftUI
 
-/// One story: headline, source, and either the summary or the simple explanation.
+/// One story: headline, then a dateline-style paragraph, then the buttons right below it.
 struct StoryView: View {
     @Environment(BriefModel.self) private var model
-    /// Opens a URL in the default browser.
-    @Environment(\.openURL) private var openURL
     let index: Int
 
     private var story: Story { model.stories[index] }
 
     var body: some View {
-        // `@Bindable` lets us make a two-way binding ($model.preferSimple) into an @Observable model.
-        @Bindable var model = model
-
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             topBar
                 .padding(.horizontal, Theme.pagePadding - 8)
 
-            SegmentedSwitch(isSecondSelected: $model.preferSimple, first: "Summary", second: "Explain it simply")
+            StoryText(story: story, showSimple: model.preferSimple)
                 .padding(.horizontal, Theme.pagePadding)
-                .padding(.bottom, 16)
-
-            ScrollView {
-                StoryCard(story: story, showSimple: model.preferSimple) { openOriginal() }
-                    .padding(.horizontal, Theme.pagePadding)
-            }
-            .scrollIndicators(.never)
+                .padding(.top, 8)
 
             bottomButtons
                 .padding(.horizontal, Theme.pagePadding)
-                .padding(.vertical, 16)
+                .padding(.top, 24)
+                .padding(.bottom, 20)
 
             KeyHintsFooter(hints: ["← → stories", "space simpler", "↵ original"])
         }
@@ -68,23 +59,32 @@ struct StoryView: View {
                 .buttonStyle(PrimaryButtonStyle())
         }
     }
-
-    func openOriginal() {
-        if let url = URL(string: story.url) { openURL(url) }
-    }
 }
 
-/// The card with the story's text. Separate view so it can be previewed and reused.
-struct StoryCard: View {
+/// The story itself, laid out like a newspaper item (no card around it).
+struct StoryText: View {
+    @Environment(BriefModel.self) private var model
     let story: Story
     let showSimple: Bool
-    var openOriginal: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 6) {
-                Pill.topic(story.topic)
-                if story.isBig { Pill.bigStory }
+        // `@Bindable` lets us make a two-way binding ($model.preferSimple) into an @Observable model.
+        @Bindable var model = model
+
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center) {
+                kicker
+                Spacer()
+                // A small native segmented control; macOS draws and animates it for us.
+                Picker("Text style", selection: $model.preferSimple) {
+                    Text("Summary").tag(false)
+                    Text("Simpler").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .controlSize(.small)
+                .fixedSize()
+                .focusEffectDisabled()
             }
 
             Text(story.title)
@@ -92,51 +92,73 @@ struct StoryCard: View {
                 .foregroundStyle(Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            sourceLine
-
-            Text(AttributedString.brief(showSimple ? story.simple : story.summary))
+            Text(paragraph)
                 .font(.body)
                 .lineSpacing(5)
                 .foregroundStyle(Theme.textBody)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
-                // Re-render with a fade when switching Summary ↔ Simple.
-                .id(showSimple)
+                .id(showSimple) // fade between Summary and Simpler
                 .transition(.opacity)
 
-            Button(action: openOriginal) {
-                Text("Read original on \(story.source) ↗")
+            if let url = URL(string: story.url) {
+                TextLink(title: "Read original on \(story.source) ↗", url: url)
             }
-            .buttonStyle(TextButtonStyle(color: Theme.link))
         }
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
-        .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Theme.cardBorder))
     }
 
-    private var sourceLine: some View {
-        HStack(spacing: 8) {
-            Text(String(story.source.prefix(1)))
-                .font(.caption2.weight(.bold))
-                .foregroundStyle(Theme.textPrimary)
-                .frame(width: 20, height: 20)
-                .background(Theme.secondaryBorder, in: Circle())
-                .accessibilityHidden(true)
-            Text(story.source)
-                .font(.callout.weight(.medium))
-                .foregroundStyle(Theme.textSecondary)
-            Text("·").foregroundStyle(Theme.textTertiary)
-            Text(story.date)
-                .font(.callout)
+    /// "AI · NOV 18" in small grey capitals, with "BIG STORY" in amber when it applies.
+    private var kicker: some View {
+        HStack(spacing: 6) {
+            Text("\(story.topic.label) · \(story.date)".uppercased())
                 .foregroundStyle(Theme.textTertiary)
+            if story.isBig {
+                Text("· BIG STORY").foregroundStyle(Theme.bigStoryText)
+            }
         }
+        .font(.caption2.weight(.semibold))
+        .tracking(0.6)
+    }
+
+    /// "THE NEURON — OpenAI released **two new models**…" as one styled paragraph.
+    private var paragraph: AttributedString {
+        // Small caps need lowercase letters: the font then draws them as small capitals.
+        var dateline = AttributedString(story.source.lowercased())
+        dateline.font = .body.weight(.bold).lowercaseSmallCaps()
+        dateline.foregroundColor = Theme.textPrimary
+        var dash = AttributedString(" — ")
+        dash.foregroundColor = Theme.textTertiary
+        return dateline + dash + AttributedString.brief(showSimple ? story.simple : story.summary)
+    }
+}
+
+/// A plain text link: link colour, underline on hover, pointing-hand cursor. No border or background.
+struct TextLink: View {
+    let title: String
+    let url: URL
+    @Environment(\.openURL) private var openURL
+    @State private var isHovered = false
+
+    var body: some View {
+        Text(title)
+            .font(.callout)
+            .foregroundStyle(Theme.link)
+            .underline(isHovered)
+            .onHover { hovering in
+                isHovered = hovering
+                if hovering { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+            }
+            .onTapGesture { openURL(url) }
+            // Put the normal cursor back if the screen changes while the mouse is over the link.
+            .onDisappear { if isHovered { NSCursor.pop(); isHovered = false } }
+            .accessibilityAddTraits(.isLink)
+            .accessibilityAction { openURL(url) }
     }
 }
 
 #Preview {
     StoryView(index: 4)
         .environment(BriefModel())
-        .frame(width: 420, height: 760)
+        .frame(width: 420)
         .background(Theme.background)
 }

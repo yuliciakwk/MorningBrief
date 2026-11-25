@@ -15,14 +15,9 @@ struct OverviewView: View {
             banner
                 .padding(.horizontal, Theme.pagePadding)
 
-            // Scrolls only if long headlines don't fit; otherwise it sits still.
-            ScrollView {
-                storyList
-                    .padding(.horizontal, 12)
-            }
-            .scrollIndicators(.never)
-            .scrollBounceBehavior(.basedOnSize)
-            .padding(.bottom, 12)
+            storyList
+                .padding(.horizontal, 12)
+                .padding(.bottom, 16)
 
             primaryButton
                 .padding(.horizontal, Theme.pagePadding)

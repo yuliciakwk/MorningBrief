@@ -19,21 +19,18 @@ struct SettingsView: View {
             .padding(.horizontal, Theme.pagePadding - 8)
             .padding(.vertical, 6)
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Settings")
-                        .font(Theme.serif(28))
-                        .foregroundStyle(Theme.textPrimary)
-                        .padding(.bottom, 8)
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Settings")
+                    .font(Theme.serif(28))
+                    .foregroundStyle(Theme.textPrimary)
+                    .padding(.bottom, 8)
 
-                    apiKeyCard
-                    sampleDataCard
-                    refreshCard
-                }
-                .padding(.horizontal, Theme.pagePadding)
-                .padding(.bottom, Theme.pagePadding)
+                apiKeyCard
+                sampleDataCard
+                refreshCard
             }
-            .scrollIndicators(.never)
+            .padding(.horizontal, Theme.pagePadding)
+            .padding(.bottom, Theme.pagePadding)
         }
     }
 

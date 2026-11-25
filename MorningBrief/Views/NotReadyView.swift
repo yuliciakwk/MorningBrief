@@ -6,7 +6,6 @@ struct NotReadyView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Spacer()
             Image(systemName: "sunrise")
                 .font(.system(size: 30, weight: .light))
                 .foregroundStyle(Theme.textSecondary)
@@ -20,12 +19,13 @@ struct NotReadyView: View {
                 .font(Theme.serif(32))
                 .foregroundStyle(Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-            Spacer()
+                .padding(.bottom, 32)
             Button("Read yesterday's brief") { model.readPreviousBrief() }
                 .buttonStyle(SecondaryButtonStyle())
                 .padding(.bottom, Theme.pagePadding)
         }
         .padding(.horizontal, Theme.pagePadding)
+        .padding(.top, 48)
     }
 
     private var arrivalTime: String {

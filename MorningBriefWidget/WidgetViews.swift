@@ -15,9 +15,12 @@ struct MediumBriefView: View {
                     .font(.caption)
                     .foregroundStyle(Theme.textTertiary)
                 Spacer(minLength: 4)
-                Text("Lv \(entry.progress.level) · \(streakText)")
-                    .font(.caption.weight(.medium).monospacedDigit())
-                    .foregroundStyle(Theme.textSecondary)
+                // Only worth showing once there's a real streak going.
+                if entry.progress.streak() >= 2 {
+                    Text("Lv \(entry.progress.level) · \(entry.progress.streak()) days")
+                        .font(.caption.weight(.medium).monospacedDigit())
+                        .foregroundStyle(Theme.textSecondary)
+                }
             }
             .padding(.bottom, 8)
 
@@ -45,11 +48,6 @@ struct MediumBriefView: View {
     private var dateText: String {
         let date = DayKey.date(from: entry.brief.day) ?? entry.date
         return date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
-    }
-
-    private var streakText: String {
-        let days = entry.progress.streak()
-        return days == 1 ? "1 day" : "\(days) days"
     }
 
     private func isRead(_ story: Story) -> Bool {

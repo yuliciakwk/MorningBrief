@@ -8,7 +8,7 @@ import SwiftUI
 // All styles share `InteractiveButton` below, which adds:
 //   • hover highlight      (via .onHover)
 //   • pressed state        (scale 0.97 + slight dim)
-//   • keyboard focus ring  (when you Tab to it with keyboard navigation on)
+//   • keyboard focus mark  (only on the one button you've Tabbed to; no system blue ring)
 //   • pointing-hand cursor
 
 /// White, full-width call-to-action button.
@@ -98,18 +98,24 @@ struct InteractiveButton<Content: View>: View {
     @State private var isHovered = false
     @State private var pushedCursor = false
     @Environment(\.isFocused) private var isFocused
+    @Environment(\.panelHasRootFocus) private var panelHasRootFocus
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// `isFocused` is also true when the *panel* has focus (it's the nearest focusable ancestor of
+    /// every button). So only treat the button as focused when the panel itself isn't.
+    private var hasOwnFocus: Bool { isFocused && !panelHasRootFocus }
 
     var body: some View {
         content(isHovered && isEnabled)
             .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
+            .focusEffectDisabled() // hide the system's blue focus ring
             .scaleEffect(configuration.isPressed && !reduceMotion ? pressedScale : 1)
             .opacity(configuration.isPressed ? 0.85 : 1)
             .overlay {
-                if isFocused {
+                if hasOwnFocus {
                     RoundedRectangle(cornerRadius: cornerRadius + 3)
-                        .strokeBorder(Theme.link, lineWidth: 2)
+                        .strokeBorder(Theme.textSecondary.opacity(0.55), lineWidth: 1.5)
                         .padding(-3)
                 }
             }
@@ -132,6 +138,11 @@ struct InteractiveButton<Content: View>: View {
             pushedCursor = false
         }
     }
+}
+
+extension EnvironmentValues {
+    /// True while the panel's root view holds keyboard focus (set by RootView).
+    @Entry var panelHasRootFocus = false
 }
 
 #Preview {

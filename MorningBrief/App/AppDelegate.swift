@@ -46,7 +46,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.behavior = .transient
         popover.delegate = self
         popover.animates = true
-        popover.contentSize = Theme.panelSize
         popover.appearance = NSAppearance(named: .darkAqua) // dark mode only for v1
 
         // NSHostingController is the bridge that puts a SwiftUI view inside AppKit.
@@ -54,7 +53,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let root = RootView(closePanel: { [weak self] in self?.closePanel() })
             .environment(model)
         let host = NSHostingController(rootView: root)
-        host.sizingOptions = [] // the popover decides the size (see fitPanelToScreen)
+        // The popover takes its size from the SwiftUI content, so it hugs what's on screen.
+        host.sizingOptions = [.preferredContentSize]
         popover.contentViewController = host
     }
 
@@ -127,13 +127,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         model.panelDidOpen()
     }
 
-    /// 760pt tall on big screens; shorter on small ones (e.g. a 13" MacBook with the Dock showing),
+    /// At most 760pt tall on big screens; less on small ones (e.g. a 13" MacBook with the Dock showing),
     /// so the whole panel always fits below the menu bar.
     private func fitPanelToScreen() {
         let screen = statusItem.button?.window?.screen ?? NSScreen.main
         let available = (screen?.visibleFrame.height ?? Theme.panelSize.height) - 24 // room for the arrow
-        popover.contentSize = NSSize(width: Theme.panelSize.width,
-                                     height: min(Theme.panelSize.height, max(560, available)))
+        model.maxPanelHeight = min(Theme.panelSize.height, max(480, available))
     }
 
     /// False when macOS has hidden our icon, which happens when the menu bar is too full and

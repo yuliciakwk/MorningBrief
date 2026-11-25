@@ -19,7 +19,7 @@ struct DoneView: View {
                     .font(.callout)
                     .foregroundStyle(Theme.textTertiary)
             }
-            .padding(.top, 40)
+            .padding(.top, 32)
             .padding(.bottom, 28)
 
             VStack(spacing: 12) {
@@ -27,11 +27,10 @@ struct DoneView: View {
                 StreakCard(progress: progress)
             }
 
-            Spacer(minLength: 16)
-
             Button("Review today's stories") { model.reviewStories() }
                 .buttonStyle(SecondaryButtonStyle())
-                .padding(.bottom, 16)
+                .padding(.top, 24)
+                .padding(.bottom, Theme.pagePadding)
         }
         .padding(.horizontal, Theme.pagePadding)
     }

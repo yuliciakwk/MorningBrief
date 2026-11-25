@@ -40,6 +40,8 @@ final class BriefModel {
     var isKeyboardSelecting = false
     /// Bumped each time the popover opens, so the root view can take keyboard focus again.
     var panelOpenCount = 0
+    /// The tallest the panel may be on this screen (760pt, or less on small screens).
+    var maxPanelHeight: CGFloat = Theme.panelSize.height
 
     // Data loading
     var loadState: LoadState = .idle
@@ -82,9 +84,10 @@ final class BriefModel {
         set { progress.preferSimple = newValue }
     }
 
-    /// True when every other story is read, so the button should say "Finish".
+    /// True when this story is unread and every other one is read, so the button says "Finish".
     func isLastUnread(_ index: Int) -> Bool {
-        stories.indices.allSatisfy { $0 == index || isRead(stories[$0]) }
+        guard stories.indices.contains(index), !isRead(stories[index]) else { return false }
+        return stories.indices.allSatisfy { $0 == index || isRead(stories[$0]) }
     }
 
     /// A new brief is waiting that you haven't opened the panel for yet (menu bar dot).
@@ -108,9 +111,13 @@ final class BriefModel {
     /// Marks the current story read, then moves to the next unread one (or Done).
     func next() {
         guard case .story(let index) = screen else { return }
+        let wasAlreadyRead = isRead(stories[index])
         markRead(index)
         if let nextIndex = nextUnread(after: index) {
             go(to: .story(nextIndex))
+        } else if wasAlreadyRead, index + 1 < stories.count {
+            // Reviewing a finished brief: just step through the stories in order.
+            go(to: .story(index + 1))
         } else {
             go(to: .done)
         }

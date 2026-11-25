@@ -19,9 +19,12 @@ struct RootView: View {
                 .id(showsNotReady ? nil : model.screen)
                 .transition(screenTransition)
         }
-        // Fill whatever size the popover gives us (760pt tall, or less on small screens).
+        .environment(\.panelHasRootFocus, hasKeyboardFocus)
+        // Size to the content: fixed width, natural height, capped at 760pt (less on small
+        // screens). The popover follows this size because AppDelegate uses `.preferredContentSize`.
         .frame(width: Theme.panelSize.width)
-        .frame(maxHeight: .infinity)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxHeight: model.maxPanelHeight, alignment: .top)
         .clipped()
         .background(Theme.background)
         .preferredColorScheme(.dark)
