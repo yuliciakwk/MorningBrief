@@ -7,7 +7,7 @@ import os
 /// - The brief itself is a JSON file in the App Group's shared folder.
 nonisolated enum SharedStore {
     /// Read from Info.plist (MBAppGroupID), which the build fills in from the same setting as the
-    /// entitlements, so the app, the widget and the code can never disagree. "SU5466LHVD.com.yulikwok.morningbrief".
+    /// entitlements, so the app, the widget and the code can never disagree: "<TeamID>.com.yulikwok.morningbrief".
     static let appGroupID = Bundle.main.object(forInfoDictionaryKey: "MBAppGroupID") as? String ?? ""
     /// The group used before v1.0 (2): a plain "group." ID the widget wasn't allowed to open.
     static let legacyAppGroupID = "group.com.yulikwok.morningbrief"
