@@ -16,17 +16,18 @@ nonisolated enum BriefService {
 
         var kind = Brief.Kind.headlines
         var stories = fallbackStories(from: items)
+        var term: Term?
 
         if let apiKey {
             do {
-                stories = try await AnthropicClient(apiKey: apiKey).writeBrief(from: items)
+                (stories, term) = try await AnthropicClient(apiKey: apiKey).writeBrief(from: items)
                 kind = .live
             } catch {
                 print("Claude summary failed, using plain headlines: \(error.localizedDescription)")
             }
         }
 
-        let brief = Brief(day: DayKey.string(for: now), generatedAt: now, kind: kind, stories: stories)
+        let brief = Brief(day: DayKey.string(for: now), generatedAt: now, kind: kind, stories: stories, term: term)
         SharedStore.saveBrief(brief)
         WidgetCenter.shared.reloadAllTimelines()
         return brief

@@ -60,7 +60,12 @@ brief straight away. You can switch sample data back on in Settings at any time.
 2. Right-click the desktop → **Edit Widgets…** (or open Notification Center → Edit Widgets).
 3. Search for **Morning Brief** and drag the small or medium size onto the desktop.
 
-Clicking the widget opens the panel through the `morningbrief://open` URL.
+It comes in small (today's word), medium (lead story) and large (lead story, word, what's next).
+From 7 PM to 5 AM it switches to **Night Brief**: a lavender accent, the first unread story and
+"This morning's word". This uses the cached brief, so there is no extra API call at night.
+
+Clicking a story opens it in the panel through `morningbrief://story/{id}`. Clicking anywhere
+else opens the overview (`morningbrief://open`). The full design is in `SPEC.md`.
 
 ## How it works
 
@@ -73,7 +78,7 @@ MorningBrief/
                   BriefService (pipeline), Keychain
 Shared/           Used by the app and the widget: models, theme, progress/streak, App Group store,
                   sample data
-MorningBriefWidget/  WidgetKit extension (small + medium)
+MorningBriefWidget/  WidgetKit extension (small, medium, large × Morning/Night)
 ```
 
 - **Pipeline:** `BriefService` downloads the feeds in parallel, parses them with `XMLParser` (RSS and
@@ -86,7 +91,7 @@ MorningBriefWidget/  WidgetKit extension (small + medium)
   Mac wakes. Before 7:00 AM you see "Your brief arrives at 7:00 AM" with an option to read
   yesterday's brief.
 - **Progress:** one `ProgressState` value (XP, completed days, read stories, resume position) saved
-  as JSON in the App Group `UserDefaults`, so the widget can show your level and streak.
+  as JSON in the App Group `UserDefaults`, so the widget can show how many stories you've read.
   +20 XP per story, +40 for the Big story, a new level every 500 XP. The streak counts consecutive
   finished weekdays, and weekends never break it.
 

@@ -1,9 +1,9 @@
 import SwiftUI
 
-// Shared by the app and the widget, so both look the same.
+// Shared by the app and the widget, so both look the same. Tokens follow SPEC.md.
 
 extension Color {
-    /// Builds a colour from a hex number like 0x0F0F11, the same format as in the design spec.
+    /// Builds a colour from a hex number like 0xF5F5F7, the same format as in the design spec.
     init(hex: UInt32, opacity: Double = 1) {
         self.init(
             .sRGB,
@@ -16,28 +16,30 @@ extension Color {
 }
 
 enum Theme {
-    // Surfaces
-    static let background = Color(hex: 0x0F0F11)
-    static let card = Color(hex: 0x18181B)
-    static let cardBorder = Color(hex: 0x232326)
-    static let divider = Color(hex: 0x1F1F23)
-    static let hover = Color(hex: 0x1F1F23)
-
-    // Text
-    static let textPrimary = Color(hex: 0xF4F4F5)
-    static let textBody = Color(hex: 0xC9C9CF)
-    static let textSecondary = Color(hex: 0xA1A1AA)
-    static let textTertiary = Color(hex: 0x71717A)
+    // Text (all at least 4.5:1 against the morning and night backgrounds)
+    static let textPrimary = Color(hex: 0xF5F5F7)
+    static let textBody = Color(hex: 0xAEAEB2)
+    static let textSecondary = Color(hex: 0x8E8E93)
+    static let headerLabel = Color(hex: 0x98989D)
+    /// Kept as an alias so older call sites read clearly; same as secondary for contrast.
+    static let textTertiary = textSecondary
     static let link = Color(hex: 0x7DB4FF)
 
-    // Buttons
-    static let primaryButton = Color(hex: 0xF4F4F5)
-    static let primaryButtonText = Color(hex: 0x0F0F11)
-    static let secondaryBorder = Color(hex: 0x3F3F46)
+    /// Solid dark background for previews and inputs (the popover itself uses `Edition.backgroundTint`).
+    static let background = Color(hex: 0x1C1C1E)
 
-    // "Big story" pill
-    static let bigStoryBackground = Color(hex: 0x3A2A0A)
-    static let bigStoryText = Color(hex: 0xFCD34D)
+    // Surfaces (popover)
+    static let card = Color.white.opacity(0.05)
+    static let cardBorder = Color.white.opacity(0.08)
+    static let divider = Color.white.opacity(0.08)
+    static let hover = Color.white.opacity(0.07)
+    static let hairline = Color.white.opacity(0.08)
+    static let dashUnread = Color.white.opacity(0.18)
+
+    // Buttons
+    static let primaryButton = Color(hex: 0xF5F5F7)
+    static let primaryButtonText = Color(hex: 0x1C1C1E)
+    static let secondaryBorder = Color.white.opacity(0.18)
 
     // Layout
     static let panelSize = CGSize(width: 420, height: 760)
@@ -47,23 +49,35 @@ enum Theme {
     static let buttonHeight: CGFloat = 46
     static let minTapSize: CGFloat = 44
 
-    /// New York, Apple's serif typeface, used for headlines.
-    static func serif(_ size: CGFloat) -> Font {
-        .system(size: size, weight: .semibold, design: .serif)
+    /// SF Pro Rounded, used for headlines. Bold is reserved for the one focal headline.
+    static func headline(_ size: CGFloat, weight: Font.Weight = .bold) -> Font {
+        .system(size: size, weight: weight, design: .rounded)
     }
 }
 
-extension Topic {
-    var pillBackground: Color {
-        switch self {
-        case .ai: Color(hex: 0x2A1F4D)
-        case .robotics: Color(hex: 0x0B2A3D)
-        case .apple: Color(hex: 0x27272A)
-        case .security: Color(hex: 0x3B1414)
-        case .bigTech: Color(hex: 0x0E2E1B)
-        }
+extension Edition {
+    /// Yellow in the morning, lavender at night. Used only for the icon, the highlighter,
+    /// the word label and the progress dashes.
+    var accent: Color { self == .morning ? Color(hex: 0xFFD43B) : Color(hex: 0xB197FC) }
+
+    /// Background tint laid over a dark material.
+    var backgroundTint: Color {
+        self == .morning
+            ? Color(red: 28 / 255, green: 28 / 255, blue: 30 / 255, opacity: 0.84)
+            : Color(red: 24 / 255, green: 22 / 255, blue: 36 / 255, opacity: 0.88)
     }
 
+    /// How strong the highlighter marker is.
+    var highlightOpacity: Double { self == .morning ? 0.38 : 0.42 }
+}
+
+extension EnvironmentValues {
+    /// The current edition, so any view can pick the right accent.
+    @Entry var edition: Edition = .morning
+}
+
+extension Topic {
+    /// Only used for status colours in Settings now; the brief itself shows topics in grey.
     var tint: Color {
         switch self {
         case .ai: Color(hex: 0xC4B5FD)

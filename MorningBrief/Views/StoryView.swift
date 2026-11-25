@@ -88,16 +88,20 @@ struct StoryText: View {
             }
 
             Text(story.title)
-                .font(Theme.serif(27))
+                .font(Theme.headline(27)) // the one bold thing on this screen
                 .foregroundStyle(Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Text(paragraph)
+            // The key fact gets the highlighter (it comes from the summary, so "Simpler" has none).
+            HighlightedText(
+                text: showSimple ? story.plainSimple : story.plainSummary,
+                highlight: showSimple ? nil : story.highlight,
+                prefix: dateline
+            )
                 .font(.body)
                 .lineSpacing(5)
-                .foregroundStyle(Theme.textBody)
                 .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
+                // No .textSelection here: selectable text skips the custom renderer that draws the marker.
                 .id(showSimple) // fade between Summary and Simpler
                 .transition(.opacity)
 
@@ -107,28 +111,24 @@ struct StoryText: View {
         }
     }
 
-    /// "AI · NOV 18" in small grey capitals, with "BIG STORY" in amber when it applies.
+    /// "AI · NOV 18 · BIG STORY" in small grey capitals.
     private var kicker: some View {
-        HStack(spacing: 6) {
-            Text("\(story.topic.label) · \(story.date)".uppercased())
-                .foregroundStyle(Theme.textTertiary)
-            if story.isBig {
-                Text("· BIG STORY").foregroundStyle(Theme.bigStoryText)
-            }
-        }
-        .font(.caption2.weight(.semibold))
-        .tracking(0.6)
+        Text((story.isBig ? "\(story.topic.label) · \(story.date) · Big story" : "\(story.topic.label) · \(story.date)").uppercased())
+            .font(.caption2.weight(.medium))
+            .tracking(0.6)
+            .foregroundStyle(Theme.textSecondary)
     }
 
-    /// "THE NEURON — OpenAI released **two new models**…" as one styled paragraph.
-    private var paragraph: AttributedString {
+    /// "THE NEURON — " in small caps before the paragraph. Medium weight, not bold: the headline
+    /// is the only bold text on the screen.
+    private var dateline: AttributedString {
         // Small caps need lowercase letters: the font then draws them as small capitals.
-        var dateline = AttributedString(story.source.lowercased())
-        dateline.font = .body.weight(.bold).lowercaseSmallCaps()
-        dateline.foregroundColor = Theme.textPrimary
+        var source = AttributedString(story.source.lowercased())
+        source.font = .body.weight(.semibold).lowercaseSmallCaps()
+        source.foregroundColor = Theme.textPrimary
         var dash = AttributedString(" — ")
-        dash.foregroundColor = Theme.textTertiary
-        return dateline + dash + AttributedString.brief(showSimple ? story.simple : story.summary)
+        dash.foregroundColor = Theme.textSecondary
+        return source + dash
     }
 }
 

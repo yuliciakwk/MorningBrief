@@ -17,7 +17,13 @@ struct OverviewView: View {
 
             storyList
                 .padding(.horizontal, 12)
-                .padding(.bottom, 16)
+                .padding(.bottom, 8)
+
+            if let term = model.brief.term {
+                WordSection(term: term) { model.openTermStory() }
+                    .padding(.horizontal, Theme.pagePadding)
+                    .padding(.bottom, 20)
+            }
 
             primaryButton
                 .padding(.horizontal, Theme.pagePadding)
@@ -31,26 +37,7 @@ struct OverviewView: View {
     // Splitting `body` into computed properties keeps each piece short and readable.
 
     private var header: some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Morning Brief")
-                    .font(Theme.serif(28))
-                    .foregroundStyle(Theme.textPrimary)
-                Text(subtitle)
-                    .font(.callout)
-                    .foregroundStyle(Theme.textSecondary)
-            }
-            Spacer()
-            Button { model.openSettings() } label: {
-                Image(systemName: "gearshape")
-                    .font(.body)
-                    .frame(width: Theme.minTapSize, height: Theme.minTapSize)
-            }
-            .buttonStyle(TextButtonStyle(color: Theme.textTertiary))
-            .accessibilityLabel("Settings")
-            .help("Settings")
-            ProgressRing(done: model.readCount, total: model.stories.count)
-        }
+        PanelHeader(subtitle: subtitle)
     }
 
     /// "Couldn't update · Retry", "Updating…", or a note about headlines-only/sample mode.
@@ -76,6 +63,7 @@ struct OverviewView: View {
         let day = date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
         return "\(day) · \(model.stories.count) stories · about \(model.brief.readingMinutes) min"
     }
+
 
     private var storyList: some View {
         VStack(spacing: 2) {
@@ -110,27 +98,21 @@ struct StoryRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 8) {
-                    Text(story.topic.label)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(isRead ? Theme.textTertiary : story.topic.tint)
-                    if story.isBig {
-                        Text("Big story")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(isRead ? Theme.textTertiary : Theme.bigStoryText)
-                    }
-                }
+                // Topic in plain grey: no coloured labels (SPEC.md).
+                Text(story.isBig ? "\(story.topic.label) · Big story" : story.topic.label)
+                    .font(.caption)
+                    .foregroundStyle(Theme.textSecondary)
                 Text(story.title)
-                    .font(Theme.serif(17))
-                    .foregroundStyle(isRead ? Theme.textTertiary : Theme.textPrimary)
+                    .font(Theme.headline(17, weight: .medium))
+                    .foregroundStyle(isRead ? Theme.textSecondary : Theme.textPrimary)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             if isRead {
                 Image(systemName: "checkmark")
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(Theme.textTertiary)
+                    .font(.callout)
+                    .foregroundStyle(Theme.textSecondary)
                     .padding(.top, 2)
                     .accessibilityLabel("Read")
             }
@@ -138,6 +120,61 @@ struct StoryRow: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, minHeight: Theme.minTapSize, alignment: .leading)
+    }
+}
+
+/// "☀ Morning Brief · · · · ·  ⚙︎" with a grey subtitle underneath. Shared by morning and night.
+struct PanelHeader: View {
+    @Environment(BriefModel.self) private var model
+    let subtitle: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 12) {
+                EditionLabel()
+                Spacer()
+                ProgressDashes(read: model.readCount, total: model.stories.count)
+                Button { model.openSettings() } label: {
+                    Image(systemName: "gearshape")
+                        .font(.body)
+                        .frame(width: 32, height: Theme.minTapSize)
+                }
+                .buttonStyle(TextButtonStyle(color: Theme.textSecondary))
+                .accessibilityLabel("Settings")
+                .help("Settings")
+            }
+            Text(subtitle)
+                .font(.callout)
+                .foregroundStyle(Theme.textSecondary)
+        }
+    }
+}
+
+/// "New word" / "This morning's word", the term and its definition. Tapping opens its story.
+struct WordSection: View {
+    @Environment(\.edition) private var edition
+    let term: Term
+    var open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(edition.wordLabel)
+                    .font(.system(size: 13))
+                    .foregroundStyle(edition.accent)
+                Text(term.word)
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(Theme.textPrimary)
+                Text(term.definition)
+                    .font(.system(size: 15))
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .buttonStyle(RowButtonStyle())
+        .accessibilityHint("Opens the story it comes from")
     }
 }
 

@@ -20,16 +20,19 @@ struct RootView: View {
                 .transition(screenTransition)
         }
         .environment(\.panelHasRootFocus, hasKeyboardFocus)
+        // Every view below picks its accent (yellow / lavender) from this.
+        .environment(\.edition, model.edition)
         // Size to the content: fixed width, natural height, capped at 760pt (less on small
         // screens). The popover follows this size because AppDelegate uses `.preferredContentSize`.
         .frame(width: Theme.panelSize.width)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxHeight: model.maxPanelHeight, alignment: .top)
         .clipped()
-        .background(Theme.background)
+        .background(model.edition.backgroundTint) // over the popover's own dark material
         .preferredColorScheme(.dark)
         .animation(screenAnimation, value: model.screen)
         .animation(screenAnimation, value: showsNotReady)
+        .animation(.easeInOut(duration: 0.4), value: model.edition)
         // Keyboard handling
         .focusable()
         .focusEffectDisabled() // no blue ring around the whole panel
@@ -50,7 +53,7 @@ struct RootView: View {
         } else {
             switch model.screen {
             case .overview:
-                OverviewView()
+                if model.isNight { NightView() } else { OverviewView() }
             case .story(let index) where model.stories.indices.contains(index):
                 StoryView(index: index)
             case .story:
@@ -64,7 +67,8 @@ struct RootView: View {
     }
 
     private var showsNotReady: Bool {
-        model.isWaitingForToday && model.screen != .settings
+        // At night we show Night Brief from the cached brief instead of "Not ready yet".
+        model.isWaitingForToday && !model.isNight && model.screen != .settings
     }
 
     // MARK: - Animation
@@ -102,7 +106,9 @@ struct RootView: View {
             switch key {
             case .upArrow: model.moveSelection(by: -1)
             case .downArrow: model.moveSelection(by: 1)
-            case .return: model.open(model.selectedIndex)
+            case .return:
+                let choices = model.isNight ? model.nightStoryIndices : Array(model.stories.indices)
+                model.open(choices.contains(model.selectedIndex) ? model.selectedIndex : (choices.first ?? 0))
             default: return .ignored
             }
         case .story(let index):

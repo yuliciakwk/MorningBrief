@@ -32,8 +32,52 @@ nonisolated struct Story: Codable, Identifiable, Hashable, Sendable {
     /// Display date such as "Nov 18".
     var date: String
     var isBig: Bool
+    /// The key fact: an exact piece of `summary` (without the ** marks), max ~45 characters.
+    var highlight: String? = nil
+    /// 1–2 plain sentences for the widget (max ~140 characters) that contain `highlight`.
+    var widgetSummary: String? = nil
 
     var id: String { title }
+
+    /// The summary without markdown ** marks (the app shows key facts with the highlighter now).
+    var plainSummary: String { summary.replacingOccurrences(of: "**", with: "") }
+    var plainSimple: String { simple.replacingOccurrences(of: "**", with: "") }
+
+    /// Short text for the widget: `widgetSummary`, or the first sentence of the summary.
+    var widgetText: String {
+        if let widgetSummary, !widgetSummary.isEmpty { return widgetSummary }
+        return Self.sentences(plainSummary).first ?? plainSummary
+    }
+
+    /// One sentence for the medium widget: the one holding the highlight if possible.
+    var oneSentence: String {
+        let sentences = Self.sentences(widgetText)
+        if let highlight, let match = sentences.first(where: { $0.contains(highlight) }) { return match }
+        return sentences.first ?? widgetText
+    }
+
+    /// `morningbrief://story/{id}` deep link that opens this story in the panel.
+    var deepLink: URL {
+        let encoded = id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+        return URL(string: "morningbrief://story/\(encoded)") ?? URL(string: "morningbrief://open")!
+    }
+
+    static func sentences(_ text: String) -> [String] {
+        var result: [String] = []
+        text.enumerateSubstrings(in: text.startIndex..., options: .bySentences) { sentence, _, _, _ in
+            if let sentence { result.append(sentence.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        }
+        return result.filter { !$0.isEmpty }
+    }
+}
+
+/// One technical term per brief, explained in plain English.
+nonisolated struct Term: Codable, Hashable, Sendable {
+    var word: String
+    /// Plain English, max ~70 characters.
+    var definition: String
+    /// Which story it comes from (that story's url).
+    var storyId: String
 }
 
 /// A day's brief: five stories plus where they came from.
@@ -49,10 +93,26 @@ nonisolated struct Brief: Codable, Hashable, Sendable {
     var generatedAt: Date
     var kind: Kind
     var stories: [Story]
+    /// "New word" / "This morning's word". Optional: older caches and headline briefs have none.
+    var term: Term? = nil
 
     /// Progress is stored per brief, so sample data and real data never mix.
     var id: String { kind == .sample ? "\(day)-sample" : day }
     var isToday: Bool { day == DayKey.today() }
+    /// The day's most important story (the "Big story"), or the first one.
+    var leadStory: Story? { stories.first(where: \.isBig) ?? stories.first }
+
+    /// The story the term comes from.
+    var termStory: Story? {
+        guard let term else { return nil }
+        return stories.first { $0.url == term.storyId || $0.id == term.storyId }
+    }
+
+    func story(withID id: String) -> Story? { stories.first { $0.id == id } }
+
+    /// Unread stories in brief order.
+    func unread(_ readIDs: Set<String>) -> [Story] { stories.filter { !readIDs.contains($0.id) } }
+
     /// A rough reading time: about 35 seconds per story.
     var readingMinutes: Int { max(1, Int((Double(stories.count) * 35 / 60).rounded())) }
 }

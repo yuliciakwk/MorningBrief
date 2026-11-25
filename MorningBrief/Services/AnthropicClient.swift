@@ -25,7 +25,8 @@ nonisolated struct AnthropicClient: Sendable {
         }
     }
 
-    func writeBrief(from items: [FeedItem]) async throws -> [Story] {
+    /// Returns the 5 stories and (if valid) the day's technical term.
+    func writeBrief(from items: [FeedItem]) async throws -> (stories: [Story], term: Term?) {
         var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
         request.httpMethod = "POST"
         request.timeoutInterval = 120
@@ -49,8 +50,9 @@ nonisolated struct AnthropicClient: Sendable {
         guard let text = reply.content.first(where: { $0.type == "text" })?.text else {
             throw ClientError.noText
         }
-        let stories = try JSONDecoder().decode(StoriesPayload.self, from: Data(text.utf8)).stories
-        return try Self.validated(stories, allowedLinks: Set(items.map(\.link)))
+        let payload = try JSONDecoder().decode(BriefPayload.self, from: Data(text.utf8))
+        let stories = try Self.validated(payload.stories, allowedLinks: Set(items.map(\.link)))
+        return (stories, Self.validatedTerm(payload.term, stories: stories))
     }
 
     // MARK: - Request
@@ -103,11 +105,23 @@ nonisolated struct AnthropicClient: Sendable {
         - url: the item's Link, copied exactly.
         - date: the item's Date, like "Nov 18".
         - isBig: true for exactly one story, the most consequential of the day; false for the rest.
+        - highlight: the single key fact, copied character for character from your summary but \
+        without the ** marks, at most 45 characters (e.g. "from 40% to 95%").
+        - widgetSummary: 1–2 plain-English sentences, at most 140 characters, no ** marks, that \
+        contain the highlight text exactly as written.
         Order the stories from most to least important.
+
+        Also pick one term: a technical word or phrase from one of these stories that a first-year \
+        computer science student might not know (e.g. "supply chain attack").
+        - term.word: the term.
+        - term.definition: what it means in plain English, at most 70 characters.
+        - term.storyId: the url of the story it comes from, copied exactly.
         """
     }
 
-    /// JSON schema for the reply: `{ "stories": [ { topic, title, summary, simple, source, url, date, isBig } ] }`.
+    /// JSON schema for the reply:
+    /// `{ "stories": [ { topic, title, summary, simple, source, url, date, isBig, highlight, widgetSummary } ],
+    ///    "term": { word, definition, storyId } }`.
     static var schema: [String: Any] { [
         "type": "object",
         "properties": [
@@ -124,13 +138,26 @@ nonisolated struct AnthropicClient: Sendable {
                         "url": ["type": "string"],
                         "date": ["type": "string"],
                         "isBig": ["type": "boolean"],
+                        "highlight": ["type": "string"],
+                        "widgetSummary": ["type": "string"],
                     ],
-                    "required": ["topic", "title", "summary", "simple", "source", "url", "date", "isBig"],
+                    "required": ["topic", "title", "summary", "simple", "source", "url", "date", "isBig",
+                                 "highlight", "widgetSummary"],
                     "additionalProperties": false,
                 ],
             ],
+            "term": [
+                "type": "object",
+                "properties": [
+                    "word": ["type": "string"],
+                    "definition": ["type": "string"],
+                    "storyId": ["type": "string"],
+                ],
+                "required": ["word", "definition", "storyId"],
+                "additionalProperties": false,
+            ],
         ],
-        "required": ["stories"],
+        "required": ["stories", "term"],
         "additionalProperties": false,
     ] }
 
@@ -153,7 +180,29 @@ nonisolated struct AnthropicClient: Sendable {
         guard stories.filter(\.isBig).count == 1 else {
             throw ClientError.invalid("expected exactly one big story")
         }
-        return stories
+        return stories.map(cleanedHighlight)
+    }
+
+    /// Keeps `highlight` only if it really appears in the summary; drops an empty widget summary.
+    /// (A bad highlight just means no marker, not a failed brief.)
+    static func cleanedHighlight(_ story: Story) -> Story {
+        var story = story
+        let highlight = story.highlight?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        story.highlight = !highlight.isEmpty && story.plainSummary.contains(highlight) ? highlight : nil
+        let widget = story.widgetSummary?.replacingOccurrences(of: "**", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        story.widgetSummary = widget.isEmpty ? nil : widget
+        return story
+    }
+
+    /// The term is optional: if it's empty or doesn't point at one of the stories, show none.
+    static func validatedTerm(_ term: Term?, stories: [Story]) -> Term? {
+        guard let term,
+              !term.word.trimmingCharacters(in: .whitespaces).isEmpty,
+              !term.definition.trimmingCharacters(in: .whitespaces).isEmpty,
+              stories.contains(where: { $0.url == term.storyId })
+        else { return nil }
+        return term
     }
 
     // MARK: - Response types
@@ -172,8 +221,9 @@ nonisolated struct AnthropicClient: Sendable {
         }
     }
 
-    private struct StoriesPayload: Decodable {
+    private struct BriefPayload: Decodable {
         let stories: [Story]
+        let term: Term?
     }
 
     private struct ErrorBody: Decodable {

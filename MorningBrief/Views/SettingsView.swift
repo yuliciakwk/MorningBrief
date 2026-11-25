@@ -21,7 +21,7 @@ struct SettingsView: View {
 
             VStack(alignment: .leading, spacing: 12) {
                 Text("Settings")
-                    .font(Theme.serif(28))
+                    .font(Theme.headline(28))
                     .foregroundStyle(Theme.textPrimary)
                     .padding(.bottom, 8)
 

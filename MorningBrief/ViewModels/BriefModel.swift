@@ -42,6 +42,9 @@ final class BriefModel {
     var panelOpenCount = 0
     /// The tallest the panel may be on this screen (760pt, or less on small screens).
     var maxPanelHeight: CGFloat = Theme.panelSize.height
+    /// Morning Brief (5 AM – 7 PM) or Night Brief (7 PM – 5 AM). Updated on its own at 5 and 19.
+    var edition: Edition = .at(Date())
+    var isNight: Bool { edition == .night }
 
     // Data loading
     var loadState: LoadState = .idle
@@ -56,6 +59,7 @@ final class BriefModel {
     }
 
     @ObservationIgnored private var dailyRefreshTask: Task<Void, Never>?
+    @ObservationIgnored private var editionTask: Task<Void, Never>?
     /// The day you tapped "Read yesterday's brief", so reopening doesn't ask again.
     @ObservationIgnored private var choseYesterdayOn: String?
     @ObservationIgnored private var isPanelOpen = false
@@ -88,6 +92,14 @@ final class BriefModel {
     func isLastUnread(_ index: Int) -> Bool {
         guard stories.indices.contains(index), !isRead(stories[index]) else { return false }
         return stories.indices.allSatisfy { $0 == index || isRead(stories[$0]) }
+    }
+
+    /// Night Brief shows at most two stories: the first unread one and the next unread one.
+    /// If everything is read, it shows the lead story again.
+    var nightStoryIndices: [Int] {
+        let unread = stories.indices.filter { !isRead(stories[$0]) }
+        if unread.isEmpty { return stories.firstIndex(where: \.isBig).map { [$0] } ?? (stories.isEmpty ? [] : [0]) }
+        return Array(unread.prefix(2))
     }
 
     /// A new brief is waiting that you haven't opened the panel for yet (menu bar dot).
@@ -145,16 +157,43 @@ final class BriefModel {
     func openSettings() { go(to: .settings) }
 
     func moveSelection(by delta: Int) {
-        guard !stories.isEmpty else { return }
-        if isKeyboardSelecting {
-            selectedIndex = min(max(selectedIndex + delta, 0), stories.count - 1)
+        // In the morning you move through all 5 rows; at night through the (up to) 2 stories shown.
+        let choices = isNight ? nightStoryIndices : Array(stories.indices)
+        guard !choices.isEmpty else { return }
+        let position = choices.firstIndex(of: selectedIndex)
+        if isKeyboardSelecting, let position {
+            selectedIndex = choices[min(max(position + delta, 0), choices.count - 1)]
+        } else if position == nil {
+            selectedIndex = choices[0]
         }
         isKeyboardSelecting = true // the first press just shows the highlight
+    }
+
+    /// Opens the story that today's word comes from.
+    func openTermStory() {
+        if let story = brief.termStory { openStory(id: story.id) }
+    }
+
+    /// Opens a story from a `morningbrief://story/{id}` link (the widget).
+    func openStory(id: String) {
+        isWaitingForToday = false
+        if let index = stories.firstIndex(where: { $0.id == id }) {
+            open(index)
+        } else {
+            go(to: .overview)
+        }
+    }
+
+    /// Re-checks the time of day and switches between Morning and Night Brief.
+    func updateEdition(now: Date = Date()) {
+        let current = Edition.at(now)
+        if current != edition { edition = current }
     }
 
     func panelDidOpen() {
         panelOpenCount += 1
         isPanelOpen = true
+        updateEdition()
         progress.lastSeenBriefID = brief.id
         refreshIfNeeded()
     }
@@ -170,6 +209,20 @@ final class BriefModel {
     func start() {
         refreshIfNeeded()
         scheduleDailyRefresh()
+        scheduleEditionChanges()
+    }
+
+    /// Flips to Night Brief at 7:00 PM and back at 5:00 AM, even while the panel is open.
+    private func scheduleEditionChanges() {
+        editionTask?.cancel()
+        editionTask = Task {
+            while !Task.isCancelled {
+                let next = Edition.nextSwitch(after: Date())
+                try? await Task.sleep(for: .seconds(max(1, next.timeIntervalSinceNow + 1)))
+                guard !Task.isCancelled else { return }
+                updateEdition()
+            }
+        }
     }
 
     /// Shows the cached brief (or sample data) immediately, so the panel is never blank.
@@ -184,6 +237,7 @@ final class BriefModel {
 
     /// Refreshes when the brief is older than today, but not before 7:00 AM.
     func refreshIfNeeded(now: Date = Date()) {
+        updateEdition(now: now)
         if useSampleData {
             if !brief.isToday { loadCachedBrief() } // keep the sample's date current
             isWaitingForToday = false

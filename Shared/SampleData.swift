@@ -3,8 +3,14 @@ import Foundation
 /// Built-in stories so the UI works before networking or an API key is set up.
 nonisolated enum SampleData {
     static func brief(for date: Date = Date()) -> Brief {
-        Brief(day: DayKey.string(for: date), generatedAt: date, kind: .sample, stories: stories)
+        Brief(day: DayKey.string(for: date), generatedAt: date, kind: .sample, stories: stories, term: term)
     }
+
+    static let term = Term(
+        word: "Supply chain attack",
+        definition: "Hacking one shared supplier to reach every company that uses it.",
+        storyId: "https://www.techmeme.com"
+    )
 
     static let stories: [Story] = [
         Story(
@@ -15,7 +21,9 @@ nonisolated enum SampleData {
             source: "The Neuron",
             url: "https://www.theneurondaily.com",
             date: "Nov 18",
-            isBig: false
+            isBig: false,
+            highlight: "using less computing power",
+            widgetSummary: "OpenAI's two new work models handle complex tasks while using less computing power."
         ),
         Story(
             topic: .robotics,
@@ -25,7 +33,9 @@ nonisolated enum SampleData {
             source: "TechEnclave",
             url: "https://techenclave.com",
             date: "Nov 10",
-            isBig: false
+            isBig: false,
+            highlight: "from 40% to 95%",
+            widgetSummary: "Robots learned from videos of people, going from 40% to 95% success after five demos."
         ),
         Story(
             topic: .apple,
@@ -35,7 +45,9 @@ nonisolated enum SampleData {
             source: "TechEnclave",
             url: "https://techenclave.com/c/apple",
             date: "Nov 3",
-            isBig: false
+            isBig: false,
+            highlight: "custom actions and multi-step skills",
+            widgetSummary: "Apps can give Siri custom actions and multi-step skills, with App Store submissions in spring."
         ),
         Story(
             topic: .security,
@@ -45,7 +57,9 @@ nonisolated enum SampleData {
             source: "Techmeme",
             url: "https://www.techmeme.com",
             date: "Nov 16",
-            isBig: false
+            isBig: false,
+            highlight: "178 organisations' websites",
+            widgetSummary: "One hacked testing tool, Optimizely, spread malicious code to 178 organisations' websites."
         ),
         Story(
             topic: .bigTech,
@@ -55,7 +69,9 @@ nonisolated enum SampleData {
             source: "MarketingProfs",
             url: "https://www.marketingprofs.com",
             date: "Nov 6",
-            isBig: true
+            isBig: true,
+            highlight: "one-fifth as many searches as Google",
+            widgetSummary: "ChatGPT now handles about one-fifth as many searches as Google, and publishers are worried."
         ),
     ]
 }

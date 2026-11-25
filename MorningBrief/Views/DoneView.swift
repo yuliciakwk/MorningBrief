@@ -13,7 +13,7 @@ struct DoneView: View {
                     .font(.callout.weight(.medium))
                     .foregroundStyle(Theme.textSecondary)
                 Text("You're caught up.")
-                    .font(Theme.serif(32))
+                    .font(Theme.headline(32))
                     .foregroundStyle(Theme.textPrimary)
                 Text("Next brief: tomorrow at 7:00 AM")
                     .font(.callout)
@@ -44,12 +44,12 @@ struct LevelCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Level \(progress.level)")
-                    .font(.title3.weight(.semibold))
+                    .font(.title3.weight(.medium))
                     .foregroundStyle(Theme.textPrimary)
                 Spacer()
                 Text("+\(progress.xpEarned(on: DayKey.today())) XP today")
                     .font(.callout.weight(.medium).monospacedDigit())
-                    .foregroundStyle(Theme.bigStoryText)
+                    .foregroundStyle(Theme.textSecondary)
             }
 
             // GeometryReader tells us how wide the card is, so the bar can fill a fraction of it.
@@ -74,6 +74,7 @@ struct LevelCard: View {
 
 /// A GitHub-style grid of the last 4 weeks (14 columns × 2 rows) plus the current streak.
 struct StreakCard: View {
+    @Environment(\.edition) private var edition
     let progress: ProgressState
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 5), count: 14)
@@ -115,9 +116,9 @@ struct StreakCard: View {
     }
 
     private func color(for day: ActivityDay) -> Color {
-        if day.isDone { return Topic.bigTech.tint }
-        if day.isWeekend { return Theme.cardBorder.opacity(0.4) } // dimmer: weekends are optional
-        return Theme.cardBorder
+        if day.isDone { return edition.accent }
+        if day.isWeekend { return Color.white.opacity(0.06) } // dimmer: weekends are optional
+        return Theme.dashUnread
     }
 }
 

@@ -1,0 +1,97 @@
+# Morning Brief: design spec
+
+This file records design decisions that the code must follow. The original v1 spec (menu bar
+app, popover screens, gamification, data pipeline) is summarised in README.md; sections below
+take precedence where they differ.
+
+## Night edition (popover)
+
+From 7:00 PM to 5:00 AM the popover switches to "Night Brief" (moon SF Symbol, accent
+#B197FC, panel background rgba(24,22,36,0.88)). Night content: the first unread story,
+"This morning's word" (same term as the morning), the next unread story and
+"Tomorrow · New brief at 7:00 AM". No extra API call at night: everything comes from today's
+cached brief. WidgetKit timeline entries at 7 PM and 5 AM make the widget switch on its own.
+
+# Widget redesign: "Morning Brief / Night Brief" (replaces the earlier widget design)
+
+## Design principles (follow these strictly)
+- Clean and minimal, in Apple's style, but NOT a copy of Apple News.
+- One focal point per widget size. **Only the most important text is bold**
+  (the headline in large/medium, the term in small). Everything else is regular or
+  medium weight in grey. No borders, cards, dividers or coloured topic labels,
+  except the single hairline noted below.
+- The signature detail is a **highlighter mark** on the one key fact in each story.
+
+## Visual tokens
+- Widget background: `.containerBackground` with a dark material, tinted
+  rgba(28,28,30,0.84) in the morning and rgba(24,22,36,0.88) at night.
+- Text: primary #F5F5F7, body #AEAEB2, secondary #8E8E93, header label #98989D.
+- Accent: morning #FFD43B (yellow), night #B197FC (lavender). The accent is used ONLY for
+  the icon, the highlighter, the "New word" label and the progress dashes.
+- Headline font: SF Pro **Rounded**, bold (`.fontDesign(.rounded)`). Everything else: SF Pro.
+- Highlighter: the key phrase in primary colour, with an accent-coloured marker behind
+  the bottom ~48% of the text (accent at 38% opacity morning, 42% night).
+  Build it as an AttributedString or Text concatenation with a background shape;
+  it must wrap correctly across lines.
+- Progress: 5 small dashes (14×5 pt, radius 3) in the header, filled with the accent
+  for stories read, white at 18% opacity for unread.
+
+## Content changes (AI output)
+Extend the brief JSON so each story has:
+- `highlight`: an exact substring of `summary` (max ~45 characters) holding the key fact.
+- `widgetSummary`: 1–2 plain-English sentences (max ~140 characters) that contain the
+  same `highlight` text.
+Add one per brief:
+- `term`: `{ word, definition (max ~70 characters, plain English), storyId }`,
+  a technical term from one of today's stories.
+Validate that `highlight` really appears in the text; if not, show no highlight.
+
+## Morning edition (5:00 AM – 7:00 PM)
+Header: sunrise SF Symbol (`sunrise`) in the accent + "Morning Brief" (15pt, medium, #98989D)
+on the left; progress dashes on the right.
+
+- **Large**
+  1. Label: "{Topic} · {Weekday}" (14pt regular, #8E8E93)
+  2. Lead story headline (the `isBig` story): Rounded bold 29pt, max 2 lines
+  3. `widgetSummary` with the highlighted key fact (17pt, #AEAEB2)
+  4. (extra space) "New word" (13pt, accent) / term (17pt medium, primary) /
+     definition (15pt, #8E8E93)
+  5. Pinned to the bottom, after one hairline (white at 8% opacity):
+     "Next up · {headline}" and "Then · {headline}" (15pt regular, labels in #8E8E93),
+     single line each, truncated
+- **Medium**: header, then the lead headline (Rounded bold 24pt, max 2 lines), then a
+  one-sentence version with the highlight (17pt).
+- **Small**: "New word" (13pt accent), the term (Rounded bold 25pt), the definition (15pt #8E8E93).
+  No header.
+
+## Night edition (7:00 PM – 5:00 AM)
+Same layout and rules, with: moon SF Symbol (`moon`), "Night Brief", lavender accent,
+night background tint. Content:
+- Large/Medium lead = the first UNREAD story of today (if all are read, show the lead
+  story again with "You read everything today" as the label).
+- The word section is labelled "This morning's word" (same term; no new API call).
+- Bottom lines: "Still unread · {headline}" (or hide it if none) and "Tomorrow · New brief at 7:00 AM".
+- Small: "This morning's word" + the term + definition.
+No extra API calls at night: everything comes from today's cached brief.
+
+## Behaviour
+- Timeline entries at 5:00 AM, 7:00 AM (new brief) and 7:00 PM, plus a reload when stories
+  are marked read in the app.
+- Tapping the lead story deep-links to it (`morningbrief://story/{id}`); tapping "Next up",
+  "Still unread" or the term opens that story; tapping elsewhere opens the overview.
+- Remove from the old widget: level, streak, progress bar, coloured topic labels,
+  the 4-row headline list.
+
+## Popover consistency
+Apply the same tokens to the popover: Rounded bold headlines, the highlighter on the
+key fact in the story view, accent colours by time of day (yellow/lavender), the
+sunrise/moon icon and the name in the header, and the same "only one bold thing" rule.
+
+## Quality checks before committing
+- Xcode previews for small, medium and large × Morning and Night (6 previews),
+  using the sample stories.
+- Check that text never clips: long headlines truncate at 2 lines, the summary at 3 lines.
+- VoiceOver: the dashes read as "N of 5 stories read"; the highlight is read normally.
+- Contrast: all text at least 4.5:1 against the background.
+- Commit with a clear message. **I'm the only author; no Co-Authored-By or AI
+  attribution lines.**

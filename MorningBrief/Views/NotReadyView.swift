@@ -16,7 +16,7 @@ struct NotReadyView: View {
                 .foregroundStyle(Theme.textSecondary)
                 .padding(.bottom, 8)
             Text("Your brief arrives at \(arrivalTime).")
-                .font(Theme.serif(32))
+                .font(Theme.headline(32))
                 .foregroundStyle(Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, 32)
@@ -43,7 +43,7 @@ struct StatusBanner: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle")
-                .foregroundStyle(Theme.bigStoryText)
+                .foregroundStyle(Theme.headerLabel)
                 .accessibilityHidden(true)
             Text(message)
                 .font(.callout)

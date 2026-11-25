@@ -2,43 +2,67 @@ import SwiftUI
 import WidgetKit
 
 // A widget doesn't run all the time. macOS asks the TimelineProvider for a "timeline": a list of
-// entries (snapshots of data) plus when to ask again. The widget view just draws an entry.
+// entries (snapshots of data, each with the time it should appear) plus when to ask again.
+// The widget view just draws an entry.
 
 /// One snapshot of what the widget shows.
 nonisolated struct BriefEntry: TimelineEntry {
     let date: Date
     let brief: Brief
-    let progress: ProgressState
+    let readIDs: Set<String>
 
-    var readCount: Int {
-        let read = progress.readIDs(for: brief.id)
-        return brief.stories.filter { read.contains($0.id) }.count
+    /// Decided by the entry's own time, so the 7 PM entry draws Night Brief by itself.
+    var edition: Edition { Edition.at(date) }
+    var readCount: Int { brief.stories.filter { readIDs.contains($0.id) }.count }
+    var allRead: Bool { !brief.stories.isEmpty && readCount == brief.stories.count }
+    var unread: [Story] { brief.unread(readIDs) }
+
+    /// Morning: the Big story. Night: the first unread story (or the Big story if all are read).
+    var lead: Story? {
+        edition == .night ? (unread.first ?? brief.leadStory) : brief.leadStory
+    }
+
+    /// "Big Tech · Tuesday", or "You read everything today" at night once you're done.
+    var leadLabel: String {
+        if edition == .night && allRead { return "You read everything today" }
+        let weekday = (DayKey.date(from: brief.day) ?? date).formatted(.dateTime.weekday(.wide))
+        return [lead?.topic.label, weekday].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// Unread stories other than the lead, for "Next up" / "Then" / "Still unread".
+    var otherUnread: [Story] { unread.filter { $0.id != lead?.id } }
+
+    static func sample(_ edition: Edition, readCount: Int = 2) -> BriefEntry {
+        let brief = SampleData.brief()
+        let hour = edition == .morning ? 9 : 21
+        let date = Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: Date()) ?? Date()
+        return BriefEntry(date: date, brief: brief, readIDs: Set(brief.stories.prefix(readCount).map(\.id)))
     }
 }
 
 /// Supplies entries. It reads the brief and progress the app saved in the App Group.
 nonisolated struct Provider: TimelineProvider {
     func placeholder(in context: Context) -> BriefEntry {
-        BriefEntry(date: Date(), brief: SampleData.brief(), progress: ProgressState())
+        BriefEntry(date: Date(), brief: SampleData.brief(), readIDs: [])
     }
 
     func getSnapshot(in context: Context, completion: @escaping (BriefEntry) -> Void) {
-        completion(context.isPreview ? placeholder(in: context) : currentEntry())
+        completion(context.isPreview ? placeholder(in: context) : entry(at: Date()))
     }
 
+    /// One entry now, plus one at each upcoming 5:00 AM, 7:00 AM and 7:00 PM, so the widget
+    /// switches editions on its own. The app also reloads the timeline after each new brief and
+    /// each story you read.
     func getTimeline(in context: Context, completion: @escaping (Timeline<BriefEntry>) -> Void) {
-        // The app also calls WidgetCenter.reloadAllTimelines() after each new brief and each read
-        // story; this policy makes sure we refresh at 7:00 AM even if the app isn't running.
-        let next = Calendar.current.nextDate(
-            after: Date(),
-            matching: DateComponents(hour: 7, minute: 0),
-            matchingPolicy: .nextTime
-        ) ?? Date().addingTimeInterval(6 * 60 * 60)
-        completion(Timeline(entries: [currentEntry()], policy: .after(next)))
+        let now = Date()
+        let dates = [now] + Edition.widgetChangeTimes(after: now)
+        completion(Timeline(entries: dates.map(entry(at:)), policy: .atEnd))
     }
 
-    private func currentEntry() -> BriefEntry {
-        BriefEntry(date: Date(), brief: SharedStore.briefForDisplay(), progress: SharedStore.loadProgress())
+    private func entry(at date: Date) -> BriefEntry {
+        let brief = SharedStore.briefForDisplay()
+        let progress = SharedStore.loadProgress()
+        return BriefEntry(date: date, brief: brief, readIDs: progress.readIDs(for: brief.id))
     }
 }
 
@@ -46,19 +70,26 @@ nonisolated struct Provider: TimelineProvider {
 struct MorningBriefWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "MorningBriefWidget", provider: Provider()) { entry in
-            MorningBriefWidgetView(entry: entry)
-                .containerBackground(Theme.background, for: .widget)
-                // Tapping anywhere on the widget opens the panel via the app's URL scheme.
+            BriefWidgetView(entry: entry)
+                .containerBackground(for: .widget) {
+                    // A dark material, tinted charcoal in the morning and deep violet at night.
+                    ZStack {
+                        Rectangle().fill(.ultraThickMaterial)
+                        entry.edition.backgroundTint
+                    }
+                    .environment(\.colorScheme, .dark)
+                }
+                // Tapping anywhere that isn't a story link opens the overview.
                 .widgetURL(URL(string: "morningbrief://open"))
         }
         .configurationDisplayName("Morning Brief")
-        .description("Today's five tech stories and your reading streak.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .description("Today's lead story, a new word, and what's next. Switches to Night Brief at 7 PM.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 
 /// Picks the layout for the widget's size.
-struct MorningBriefWidgetView: View {
+struct BriefWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: BriefEntry
 
@@ -66,21 +97,20 @@ struct MorningBriefWidgetView: View {
         Group {
             switch family {
             case .systemSmall: SmallBriefView(entry: entry)
-            default: MediumBriefView(entry: entry)
+            case .systemMedium: MediumBriefView(entry: entry)
+            default: LargeBriefView(entry: entry)
             }
         }
+        .environment(\.edition, entry.edition)
         .environment(\.colorScheme, .dark)
     }
 }
 
-#Preview(as: .systemMedium) {
-    MorningBriefWidget()
-} timeline: {
-    BriefEntry(date: .now, brief: SampleData.brief(), progress: ProgressState())
-}
+// Six previews: small, medium and large × Morning and Night, using the sample stories.
 
-#Preview(as: .systemSmall) {
-    MorningBriefWidget()
-} timeline: {
-    BriefEntry(date: .now, brief: SampleData.brief(), progress: ProgressState())
-}
+#Preview("Small · Morning", as: .systemSmall) { MorningBriefWidget() } timeline: { BriefEntry.sample(.morning) }
+#Preview("Small · Night", as: .systemSmall) { MorningBriefWidget() } timeline: { BriefEntry.sample(.night) }
+#Preview("Medium · Morning", as: .systemMedium) { MorningBriefWidget() } timeline: { BriefEntry.sample(.morning) }
+#Preview("Medium · Night", as: .systemMedium) { MorningBriefWidget() } timeline: { BriefEntry.sample(.night) }
+#Preview("Large · Morning", as: .systemLarge) { MorningBriefWidget() } timeline: { BriefEntry.sample(.morning) }
+#Preview("Large · Night", as: .systemLarge) { MorningBriefWidget() } timeline: { BriefEntry.sample(.night) }
