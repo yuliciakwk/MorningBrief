@@ -109,6 +109,8 @@ nonisolated struct AnthropicClient: Sendable {
         without the ** marks, at most 45 characters (e.g. "from 40% to 95%").
         - widgetSummary: 1–2 plain-English sentences, at most 140 characters, no ** marks, that \
         contain the highlight text exactly as written.
+        - widgetShort: ONE plain-English sentence, at most 80 characters, no ** marks, that \
+        contains the full highlight text exactly as written.
         Order the stories from most to least important.
 
         Also pick one term: a technical word or phrase from one of these stories that a first-year \
@@ -120,7 +122,7 @@ nonisolated struct AnthropicClient: Sendable {
     }
 
     /// JSON schema for the reply:
-    /// `{ "stories": [ { topic, title, summary, simple, source, url, date, isBig, highlight, widgetSummary } ],
+    /// `{ "stories": [ { topic, title, summary, simple, source, url, date, isBig, highlight, widgetSummary, widgetShort } ],
     ///    "term": { word, definition, storyId } }`.
     static var schema: [String: Any] { [
         "type": "object",
@@ -140,9 +142,10 @@ nonisolated struct AnthropicClient: Sendable {
                         "isBig": ["type": "boolean"],
                         "highlight": ["type": "string"],
                         "widgetSummary": ["type": "string"],
+                        "widgetShort": ["type": "string"],
                     ],
                     "required": ["topic", "title", "summary", "simple", "source", "url", "date", "isBig",
-                                 "highlight", "widgetSummary"],
+                                 "highlight", "widgetSummary", "widgetShort"],
                     "additionalProperties": false,
                 ],
             ],
@@ -192,6 +195,13 @@ nonisolated struct AnthropicClient: Sendable {
         let widget = story.widgetSummary?.replacingOccurrences(of: "**", with: "")
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         story.widgetSummary = widget.isEmpty ? nil : widget
+        // widgetShort must be short and contain the whole highlight, or the medium widget
+        // falls back to a sentence from widgetSummary.
+        let short = story.widgetShort?.replacingOccurrences(of: "**", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let shortIsValid = !short.isEmpty && short.count <= 90
+            && (story.highlight.map { short.contains($0) } ?? true)
+        story.widgetShort = shortIsValid ? short : nil
         return story
     }
 

@@ -33,18 +33,33 @@ cached brief. WidgetKit timeline entries at 7 PM and 5 AM make the widget switch
   the bottom ~48% of the text (accent at 38% opacity morning, 42% night).
   Build it as an AttributedString or Text concatenation with a background shape;
   it must wrap correctly across lines.
-- Progress: 5 small dashes (14×5 pt, radius 3) in the header, filled with the accent
-  for stories read, white at 18% opacity for unread.
+- Progress: 5 small dashes in the header (widget 9×3 pt; popover 14×5 pt), filled with the
+  accent for stories read, white at 18% opacity for unread.
+
+## Real widget sizes
+The prototype was drawn at ~1.6× scale. These are the real point sizes (they replace the
+prototype sizes in the sections below; the popover keeps its own larger sizes):
+- Header ("Morning Brief"/"Night Brief"): 11pt medium; icon 12pt; progress dashes 9×3pt.
+- Small: label 11pt; term 17pt Rounded bold (max 2 lines); definition 11pt (max 3 lines).
+- Medium: headline 15pt Rounded bold (max 2 lines); sentence (`widgetShort`) 12pt (max 2 lines).
+- Large: label 11pt; headline 19pt Rounded bold (max 2 lines); summary 13pt (max 3 lines);
+  "New word" 10pt / term 13pt medium / definition 11pt; "Next up"/"Then" lines 11pt.
+- Padding 16pt; spacing between sections 10–14pt.
 
 ## Content changes (AI output)
 Extend the brief JSON so each story has:
 - `highlight`: an exact substring of `summary` (max ~45 characters) holding the key fact.
 - `widgetSummary`: 1–2 plain-English sentences (max ~140 characters) that contain the
-  same `highlight` text.
+  same `highlight` text. Used in the large widget.
+- `widgetShort`: ONE sentence, max 80 characters, that contains the full `highlight`.
+  Used in the medium widget.
 Add one per brief:
 - `term`: `{ word, definition (max ~70 characters, plain English), storyId }`,
   a technical term from one of today's stories.
 Validate that `highlight` really appears in the text; if not, show no highlight.
+**The highlight is never truncated.** If the text would be cut inside or before the end of
+the highlight, drop the words after it; if even that doesn't fit, show the sentence
+without the highlight.
 
 ## Morning edition (5:00 AM – 7:00 PM)
 Header: sunrise SF Symbol (`sunrise`) in the accent + "Morning Brief" (15pt, medium, #98989D)
@@ -59,8 +74,8 @@ on the left; progress dashes on the right.
   5. Pinned to the bottom, after one hairline (white at 8% opacity):
      "Next up · {headline}" and "Then · {headline}" (15pt regular, labels in #8E8E93),
      single line each, truncated
-- **Medium**: header, then the lead headline (Rounded bold 24pt, max 2 lines), then a
-  one-sentence version with the highlight (17pt).
+- **Medium**: header, then the lead headline (Rounded bold 24pt, max 2 lines), then
+  `widgetShort` with the highlight (17pt).
 - **Small**: "New word" (13pt accent), the term (Rounded bold 25pt), the definition (15pt #8E8E93).
   No header.
 
@@ -73,6 +88,10 @@ night background tint. Content:
 - Bottom lines: "Still unread · {headline}" (or hide it if none) and "Tomorrow · New brief at 7:00 AM".
 - Small: "This morning's word" + the term + definition.
 No extra API calls at night: everything comes from today's cached brief.
+
+## Gallery
+- Name: "Morning Brief". Description: "Today's tech stories, explained in plain words,
+  plus a new word a day." Families: small, medium, large.
 
 ## Behaviour
 - Timeline entries at 5:00 AM, 7:00 AM (new brief) and 7:00 PM, plus a reload when stories
@@ -89,7 +108,7 @@ sunrise/moon icon and the name in the header, and the same "only one bold thing"
 
 ## Quality checks before committing
 - Xcode previews for small, medium and large × Morning and Night (6 previews),
-  using the sample stories.
+  using the sample stories, checked at real widget size.
 - Check that text never clips: long headlines truncate at 2 lines, the summary at 3 lines.
 - VoiceOver: the dashes read as "N of 5 stories read"; the highlight is read normally.
 - Contrast: all text at least 4.5:1 against the background.

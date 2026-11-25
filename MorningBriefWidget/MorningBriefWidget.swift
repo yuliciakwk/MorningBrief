@@ -83,8 +83,9 @@ struct MorningBriefWidget: Widget {
                 .widgetURL(URL(string: "morningbrief://open"))
         }
         .configurationDisplayName("Morning Brief")
-        .description("Today's lead story, a new word, and what's next. Switches to Night Brief at 7 PM.")
+        .description("Today's tech stories, explained in plain words, plus a new word a day.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .contentMarginsDisabled() // we add exactly 16pt ourselves (SPEC.md)
     }
 }
 
@@ -101,6 +102,7 @@ struct BriefWidgetView: View {
             default: LargeBriefView(entry: entry)
             }
         }
+        .widgetPadding()
         .environment(\.edition, entry.edition)
         .environment(\.colorScheme, .dark)
     }

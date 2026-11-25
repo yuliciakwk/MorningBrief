@@ -23,7 +23,8 @@ nonisolated enum SampleData {
             date: "Nov 18",
             isBig: false,
             highlight: "using less computing power",
-            widgetSummary: "OpenAI's two new work models handle complex tasks while using less computing power."
+            widgetSummary: "OpenAI's two new work models handle complex tasks while using less computing power.",
+            widgetShort: "New OpenAI models do complex work using less computing power."
         ),
         Story(
             topic: .robotics,
@@ -35,7 +36,8 @@ nonisolated enum SampleData {
             date: "Nov 10",
             isBig: false,
             highlight: "from 40% to 95%",
-            widgetSummary: "Robots learned from videos of people, going from 40% to 95% success after five demos."
+            widgetSummary: "Robots learned from videos of people, going from 40% to 95% success after five demos.",
+            widgetShort: "Robots learning from videos went from 40% to 95% success."
         ),
         Story(
             topic: .apple,
@@ -47,7 +49,8 @@ nonisolated enum SampleData {
             date: "Nov 3",
             isBig: false,
             highlight: "custom actions and multi-step skills",
-            widgetSummary: "Apps can give Siri custom actions and multi-step skills, with App Store submissions in spring."
+            widgetSummary: "Apps can give Siri custom actions and multi-step skills, with App Store submissions in spring.",
+            widgetShort: "Apps can now give Siri custom actions and multi-step skills."
         ),
         Story(
             topic: .security,
@@ -59,7 +62,8 @@ nonisolated enum SampleData {
             date: "Nov 16",
             isBig: false,
             highlight: "178 organisations' websites",
-            widgetSummary: "One hacked testing tool, Optimizely, spread malicious code to 178 organisations' websites."
+            widgetSummary: "One hacked testing tool, Optimizely, spread malicious code to 178 organisations' websites.",
+            widgetShort: "One hacked tool spread bad code to 178 organisations' websites."
         ),
         Story(
             topic: .bigTech,
@@ -71,7 +75,8 @@ nonisolated enum SampleData {
             date: "Nov 6",
             isBig: true,
             highlight: "one-fifth as many searches as Google",
-            widgetSummary: "ChatGPT now handles about one-fifth as many searches as Google, and publishers are worried."
+            widgetSummary: "ChatGPT now handles about one-fifth as many searches as Google, and publishers are worried.",
+            widgetShort: "ChatGPT now gets one-fifth as many searches as Google."
         ),
     ]
 }

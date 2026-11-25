@@ -36,6 +36,8 @@ nonisolated struct Story: Codable, Identifiable, Hashable, Sendable {
     var highlight: String? = nil
     /// 1–2 plain sentences for the widget (max ~140 characters) that contain `highlight`.
     var widgetSummary: String? = nil
+    /// ONE sentence (max 80 characters) containing `highlight`, for the medium widget.
+    var widgetShort: String? = nil
 
     var id: String { title }
 
@@ -49,7 +51,13 @@ nonisolated struct Story: Codable, Identifiable, Hashable, Sendable {
         return Self.sentences(plainSummary).first ?? plainSummary
     }
 
-    /// One sentence for the medium widget: the one holding the highlight if possible.
+    /// Text for the medium widget: `widgetShort`, or the sentence holding the highlight.
+    var shortText: String {
+        if let widgetShort, !widgetShort.isEmpty { return widgetShort }
+        return oneSentence
+    }
+
+    /// One sentence from `widgetText`: the one holding the highlight if possible.
     var oneSentence: String {
         let sentences = Self.sentences(widgetText)
         if let highlight, let match = sentences.first(where: { $0.contains(highlight) }) { return match }

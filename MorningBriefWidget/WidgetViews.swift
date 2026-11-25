@@ -3,6 +3,13 @@ import WidgetKit
 
 // Layout rules (SPEC.md): one focal point per size, and only that text is bold.
 // The accent colour appears only in the icon, the highlighter, the word label and the dashes.
+// Sizes are the real point sizes from SPEC.md ("Real widget sizes"), not the prototype's.
+
+/// Widget sizes in one place, so the layouts below read like the spec.
+private enum Size {
+    static let padding: CGFloat = 16
+    static let sectionGap: CGFloat = 12   // spec: 10–14pt between sections
+}
 
 /// "☀ Morning Brief" on the left, five progress dashes on the right.
 struct WidgetHeader: View {
@@ -10,9 +17,9 @@ struct WidgetHeader: View {
 
     var body: some View {
         HStack {
-            EditionLabel()
+            EditionLabel(textSize: 11, iconSize: 12)
             Spacer(minLength: 8)
-            ProgressDashes(read: entry.readCount, total: entry.brief.stories.count)
+            ProgressDashes(read: entry.readCount, total: entry.brief.stories.count, dashWidth: 9, dashHeight: 3)
         }
     }
 }
@@ -24,60 +31,53 @@ struct LargeBriefView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             WidgetHeader(entry: entry)
-                .padding(.bottom, 14)
+                .padding(.bottom, Size.sectionGap)
 
             if let lead = entry.lead {
                 Link(destination: lead.deepLink) {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text(entry.leadLabel)
-                            .font(.system(size: 14))
+                            .font(.system(size: 11))
                             .foregroundStyle(Theme.textSecondary)
                         Text(lead.title)
-                            .font(Theme.headline(29))
+                            .font(Theme.headline(19))
                             .foregroundStyle(Theme.textPrimary)
                             .lineLimit(2)
-                            .minimumScaleFactor(0.85)
-                        HighlightedText(text: lead.widgetText, highlight: lead.highlight)
-                            .font(.system(size: 17))
-                            .lineLimit(3)
+                        FittedHighlightText(text: lead.widgetText, highlight: lead.highlight, size: 13, lines: 3)
                     }
                     .leadingText()
                 }
             }
 
-            Spacer(minLength: 12)
-
             if let term = entry.brief.term {
-                WidgetWord(term: term, story: entry.brief.termStory, termSize: 17, definitionLines: 2)
+                WidgetWord(term: term, story: entry.brief.termStory)
+                    .padding(.top, 14)
             }
 
-            Spacer(minLength: 12)
+            // Leftover space goes here, so "Next up" / "Then" stay pinned to the bottom.
+            Spacer(minLength: 10)
 
             BottomLines(entry: entry)
         }
     }
 }
 
-/// Medium: header, lead headline and one sentence with the highlight.
+/// Medium: header, lead headline and the one-sentence `widgetShort` with the highlight.
 struct MediumBriefView: View {
     let entry: BriefEntry
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             WidgetHeader(entry: entry)
-            Spacer(minLength: 6)
+                .padding(.bottom, Size.sectionGap)
             if let lead = entry.lead {
                 Link(destination: lead.deepLink) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(lead.title)
-                            .font(Theme.headline(24))
+                            .font(Theme.headline(15))
                             .foregroundStyle(Theme.textPrimary)
                             .lineLimit(2)
-                            .minimumScaleFactor(0.8)
-                        HighlightedText(text: lead.oneSentence, highlight: lead.highlight)
-                            .font(.system(size: 17))
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.9)
+                        FittedHighlightText(text: lead.shortText, highlight: lead.highlight, size: 12, lines: 2)
                     }
                     .leadingText()
                 }
@@ -97,62 +97,57 @@ struct SmallBriefView: View {
             if let term = entry.brief.term {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(edition.wordLabel)
-                        .font(.system(size: 13))
+                        .font(.system(size: 11))
                         .foregroundStyle(edition.accent)
                     Text(term.word)
-                        .font(Theme.headline(25))
+                        .font(Theme.headline(17))
                         .foregroundStyle(Theme.textPrimary)
-                        .lineLimit(3)
-                        .minimumScaleFactor(0.7)
+                        .lineLimit(2)
                     Text(term.definition)
-                        .font(.system(size: 15))
+                        .font(.system(size: 11))
                         .foregroundStyle(Theme.textSecondary)
                         .lineLimit(3)
-                        .minimumScaleFactor(0.85)
                     Spacer(minLength: 0)
                 }
                 .widgetURL(entry.brief.termStory?.deepLink)
             } else if let lead = entry.lead {
-                // No word (e.g. headlines-only day): show the lead headline instead.
+                // No word (e.g. a headlines-only day): show the lead headline instead.
                 VStack(alignment: .leading, spacing: 4) {
                     Text(lead.topic.label)
-                        .font(.system(size: 13))
+                        .font(.system(size: 11))
                         .foregroundStyle(Theme.textSecondary)
                     Text(lead.title)
-                        .font(Theme.headline(20))
+                        .font(Theme.headline(17))
                         .foregroundStyle(Theme.textPrimary)
                         .lineLimit(4)
-                        .minimumScaleFactor(0.75)
                     Spacer(minLength: 0)
                 }
                 .widgetURL(lead.deepLink)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .leadingText()
     }
 }
 
-/// "New word" / "This morning's word", the term and its definition.
+/// "New word" / "This morning's word", the term and its definition (large widget).
 struct WidgetWord: View {
     @Environment(\.edition) private var edition
     let term: Term
     let story: Story?
-    let termSize: CGFloat
-    let definitionLines: Int
 
     var body: some View {
         let content = VStack(alignment: .leading, spacing: 2) {
             Text(edition.wordLabel)
-                .font(.system(size: 13))
+                .font(.system(size: 10))
                 .foregroundStyle(edition.accent)
             Text(term.word)
-                .font(.system(size: termSize, weight: .medium))
+                .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(Theme.textPrimary)
                 .lineLimit(1)
             Text(term.definition)
-                .font(.system(size: 15))
+                .font(.system(size: 11))
                 .foregroundStyle(Theme.textSecondary)
-                .lineLimit(definitionLines)
+                .lineLimit(2)
         }
         .leadingText()
         if let story {
@@ -169,11 +164,11 @@ struct BottomLines: View {
     let entry: BriefEntry
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 5) {
             Rectangle()
                 .fill(Theme.hairline)
                 .frame(height: 0.5)
-                .padding(.bottom, 4)
+                .padding(.bottom, 3)
 
             if entry.edition == .morning {
                 if let next = entry.otherUnread.first { line("Next up", next.title, link: next.deepLink) }
@@ -192,7 +187,7 @@ struct BottomLines: View {
     @ViewBuilder
     private func line(_ label: String, _ text: String, link: URL?) -> some View {
         let row = Text("\(Text(label).foregroundStyle(Theme.textSecondary))\(Text(" · \(text)").foregroundStyle(Theme.textBody))")
-            .font(.system(size: 15))
+            .font(.system(size: 11))
             .lineLimit(1)
             .truncationMode(.tail)
             .leadingText()
@@ -211,4 +206,9 @@ extension View {
         multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
+}
+
+/// The widget's own 16pt padding (system margins are turned off so the spec's value is exact).
+extension View {
+    func widgetPadding() -> some View { padding(Size.padding) }
 }

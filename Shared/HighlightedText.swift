@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Text with a highlighter mark behind one key phrase, like a marker pen on paper.
@@ -90,14 +91,17 @@ struct HighlighterRenderer: TextRenderer {
 struct ProgressDashes: View {
     let read: Int
     let total: Int
+    /// Popover 14×5; the widget uses 9×3.
+    var dashWidth: CGFloat = 14
+    var dashHeight: CGFloat = 5
     @Environment(\.edition) private var edition
 
     var body: some View {
-        HStack(spacing: 3) {
+        HStack(spacing: dashHeight < 4 ? 2 : 3) {
             ForEach(0..<max(total, 0), id: \.self) { index in
-                RoundedRectangle(cornerRadius: 3)
+                RoundedRectangle(cornerRadius: min(3, dashHeight / 2))
                     .fill(index < read ? edition.accent : Theme.dashUnread)
-                    .frame(width: 14, height: 5)
+                    .frame(width: dashWidth, height: dashHeight)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -108,15 +112,95 @@ struct ProgressDashes: View {
 /// The "☀ Morning Brief" / "☾ Night Brief" label used in the widget and popover headers.
 struct EditionLabel: View {
     @Environment(\.edition) private var edition
+    /// Popover 15/15; the widget uses 11pt text with a 12pt icon.
+    var textSize: CGFloat = 15
+    var iconSize: CGFloat = 15
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: textSize < 13 ? 4 : 6) {
             Image(systemName: edition.symbol)
+                .font(.system(size: iconSize, weight: .medium))
                 .foregroundStyle(edition.accent)
                 .accessibilityHidden(true)
             Text(edition.name)
+                .font(.system(size: textSize, weight: .medium))
                 .foregroundStyle(Theme.headerLabel)
         }
-        .font(.system(size: 15, weight: .medium))
+    }
+}
+
+/// Text with a highlight that fits in `lines` lines and NEVER cuts the highlighted phrase.
+///
+/// It tries three versions and shows the first one that fits:
+/// 1. the whole text with the highlight;
+/// 2. the text up to the end of the highlight, then "…" (the words after it are dropped);
+/// 3. the text without any highlight, truncated normally.
+struct FittedHighlightText: View {
+    let text: String
+    let highlight: String?
+    let size: CGFloat
+    let lines: Int
+
+    var body: some View {
+        FirstThatFits(maxHeight: maxHeight) {
+            HighlightedText(text: text, highlight: highlight)
+            if let cutAfterHighlight {
+                HighlightedText(text: cutAfterHighlight, highlight: highlight)
+            }
+            Text(text)
+                .foregroundStyle(Theme.textBody)
+                .lineLimit(lines)
+        }
+        .font(.system(size: size))
+        // VoiceOver always reads the full sentence, whichever version is on screen.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text)
+    }
+
+    /// "…about one-fifth as many searches as Google…" — only if there are words after it.
+    private var cutAfterHighlight: String? {
+        guard let highlight, !highlight.isEmpty, let range = text.range(of: highlight),
+              !text[range.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters)).isEmpty
+        else { return nil }
+        return String(text[..<range.upperBound]) + "…"
+    }
+
+    /// The height of `lines` lines of system text at this size (plus a little slack, less than a line).
+    private var maxHeight: CGFloat {
+        let font = NSFont.systemFont(ofSize: size)
+        let lineHeight = ceil(font.ascender - font.descender + font.leading)
+        return lineHeight * CGFloat(lines) + lineHeight * 0.4
+    }
+}
+
+/// A tiny custom layout: measures each child at the offered width and shows the first child
+/// whose height fits `maxHeight` (the last child is the fallback). The others are moved far
+/// off-screen, where the widget clips them away.
+struct FirstThatFits: Layout {
+    var maxHeight: CGFloat
+
+    private func chosen(width: CGFloat?, _ subviews: Subviews) -> Int {
+        for index in subviews.indices.dropLast() {
+            let size = subviews[index].sizeThatFits(ProposedViewSize(width: width, height: nil))
+            if size.height <= maxHeight { return index }
+        }
+        return subviews.count - 1
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        let index = chosen(width: proposal.width, subviews)
+        let size = subviews[index].sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(width: proposal.width ?? size.width, height: size.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard !subviews.isEmpty else { return }
+        let index = chosen(width: bounds.width, subviews)
+        let childProposal = ProposedViewSize(width: bounds.width, height: nil)
+        for other in subviews.indices {
+            let origin = other == index ? bounds.origin : CGPoint(x: bounds.minX - 100_000, y: bounds.minY)
+            subviews[other].place(at: origin, proposal: childProposal)
+        }
     }
 }
