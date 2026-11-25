@@ -6,6 +6,8 @@ import WidgetKit
 enum Screen: Hashable {
     case overview
     case story(Int)
+    /// The Word card: today's term, its definition and an example.
+    case word
     case done
     case settings
 }
@@ -60,6 +62,10 @@ final class BriefModel {
 
     @ObservationIgnored private var dailyRefreshTask: Task<Void, Never>?
     @ObservationIgnored private var editionTask: Task<Void, Never>?
+    /// Counts the 3 seconds a story must stay open before it's marked read.
+    @ObservationIgnored private var readTimer: Task<Void, Never>?
+    /// How long a story must be on screen (with the panel open) to count as read.
+    static let readDelay: Duration = .seconds(3)
     /// The day you tapped "Read yesterday's brief", so reopening doesn't ask again.
     @ObservationIgnored private var choseYesterdayOn: String?
     @ObservationIgnored private var isPanelOpen = false
@@ -88,11 +94,8 @@ final class BriefModel {
         set { progress.preferSimple = newValue }
     }
 
-    /// True when this story is unread and every other one is read, so the button says "Finish".
-    func isLastUnread(_ index: Int) -> Bool {
-        guard stories.indices.contains(index), !isRead(stories[index]) else { return false }
-        return stories.indices.allSatisfy { $0 == index || isRead(stories[$0]) }
-    }
+    /// The last story in the brief, so the button says "Finish".
+    func isLastStory(_ index: Int) -> Bool { index == stories.count - 1 }
 
     /// Night Brief shows at most two stories: the first unread one and the next unread one.
     /// If everything is read, it shows the lead story again.
@@ -120,33 +123,32 @@ final class BriefModel {
         go(to: .story(index))
     }
 
-    /// Marks the current story read, then moves to the next unread one (or Done).
+    /// Always the next story in order (1 → 2 → 3 → 4 → 5), read or not. After the last: Done.
+    /// Moving on doesn't mark anything read; only the 3-second timer does.
     func next() {
         guard case .story(let index) = screen else { return }
-        let wasAlreadyRead = isRead(stories[index])
-        markRead(index)
-        if let nextIndex = nextUnread(after: index) {
-            go(to: .story(nextIndex))
-        } else if wasAlreadyRead, index + 1 < stories.count {
-            // Reviewing a finished brief: just step through the stories in order.
+        if index + 1 < stories.count {
             go(to: .story(index + 1))
         } else {
             go(to: .done)
         }
     }
 
+    /// Always the previous story in order.
     func previous() {
         guard case .story(let index) = screen, index > 0 else { return }
-        markRead(index)
         go(to: .story(index - 1), back: true)
     }
 
     func backToOverview() {
-        if case .story(let index) = screen {
-            markRead(index)
-            selectedIndex = index
-        }
+        if case .story(let index) = screen { selectedIndex = index }
         go(to: .overview, back: true)
+    }
+
+    /// Opens the Word card (tapping the term in the app or the widget).
+    func openWord() {
+        isWaitingForToday = false
+        go(to: brief.term == nil ? .overview : .word)
     }
 
     /// "Review today's stories" on the Done screen.
@@ -169,7 +171,7 @@ final class BriefModel {
         isKeyboardSelecting = true // the first press just shows the highlight
     }
 
-    /// Opens the story that today's word comes from.
+    /// "From: {headline}" on the Word card opens the story the word comes from.
     func openTermStory() {
         if let story = brief.termStory { openStory(id: story.id) }
     }
@@ -196,11 +198,13 @@ final class BriefModel {
         updateEdition()
         progress.lastSeenBriefID = brief.id
         refreshIfNeeded()
+        startReadTimer() // reopening the panel on a story starts its 3 seconds again
     }
 
     func panelDidClose() {
         isPanelOpen = false
         isKeyboardSelecting = false
+        readTimer?.cancel() // time with the panel closed doesn't count
     }
 
     // MARK: - Loading and refreshing
@@ -332,6 +336,7 @@ final class BriefModel {
         isNavigatingBack = back
         screen = newScreen
         savePosition()
+        startReadTimer()
     }
 
     private func markRead(_ index: Int) {
@@ -339,10 +344,19 @@ final class BriefModel {
         progress.markRead(stories[index], in: brief)
     }
 
-    /// Looks after `index` first, then wraps around to the start, skipping read stories.
-    private func nextUnread(after index: Int) -> Int? {
-        let order = Array(stories.indices.dropFirst(index + 1)) + Array(stories.indices.prefix(index))
-        return order.first { !isRead(stories[$0]) }
+    /// If a story is on screen and the panel is open, marks it read after 3 seconds.
+    /// Leaving the story or closing the panel cancels the timer.
+    private func startReadTimer() {
+        readTimer?.cancel()
+        guard isPanelOpen, case .story(let index) = screen,
+              stories.indices.contains(index), !isRead(stories[index]) else { return }
+        let briefID = brief.id
+        readTimer = Task {
+            try? await Task.sleep(for: Self.readDelay)
+            // Still the same story, same brief, panel still open? Then it counts as read.
+            guard !Task.isCancelled, isPanelOpen, screen == .story(index), brief.id == briefID else { return }
+            markRead(index)
+        }
     }
 
     // MARK: - Resume where you left off
@@ -352,7 +366,7 @@ final class BriefModel {
         case .overview: .init(briefID: brief.id, screen: "overview", storyIndex: selectedIndex)
         case .story(let index): .init(briefID: brief.id, screen: "story", storyIndex: index)
         case .done: .init(briefID: brief.id, screen: "done", storyIndex: 0)
-        case .settings: nil // don't reopen into Settings
+        case .settings, .word: nil // don't reopen into Settings or the Word card
         }
         if let resume { progress.resume = resume }
     }
@@ -373,5 +387,6 @@ final class BriefModel {
             screen = .overview
             selectedIndex = stories.indices.contains(resume.storyIndex) ? resume.storyIndex : 0
         }
+        startReadTimer()
     }
 }

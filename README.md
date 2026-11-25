@@ -58,16 +58,49 @@ brief straight away. You can switch sample data back on in Settings at any time.
 
 1. Run the app at least once from Xcode (that installs the widget extension).
 2. Right-click the desktop → **Edit Widgets…** (or open Notification Center → Edit Widgets).
-3. Search for **Morning Brief** and drag the small or medium size onto the desktop.
+3. Search for **Morning Brief** and drag the small, medium or large size onto the desktop.
 
 It comes in small (today's word), medium (lead story) and large (lead story, word, what's next).
 From 7 PM to 5 AM it switches to **Night Brief**: a lavender accent, the first unread story and
 "This morning's word". This uses the cached brief, so there is no extra API call at night.
 
-Clicking a story opens it in the panel through `morningbrief://story/{id}`. Clicking anywhere
-else opens the overview (`morningbrief://open`). The full design is in `SPEC.md`.
+What clicking does is listed under "How it works" below. The full design is in `SPEC.md`.
 
 ## How it works
+
+The app follows a few simple rules, so it always does what you expect.
+
+**Moving between stories**
+- **Next** always goes to the next story in order: 1 → 2 → 3 → 4 → 5. It never skips a
+  story, even one you've already read.
+- **Back** always goes to the story before.
+- On story 5 the button says **Finish**, and it takes you to the Done screen.
+
+**When a story counts as read**
+- A story is marked read once it has been open for **3 seconds** with the panel open.
+- Clicking past a story quickly doesn't mark it read.
+- Closing the panel stops the clock. When you reopen the panel on that story, the 3 seconds
+  start again.
+
+**Dates**
+- A story from the same day the brief was made says **Today**.
+- One from the day before says **Yesterday**.
+- Anything older shows a short date, like **Nov 18**.
+
+**The word of the day**
+- Tapping the word, in the panel or on the widget, opens the **Word card**. It shows the
+  word, what it means, and an example sentence.
+- The small **From: …** link at the bottom of the card opens the story the word came from.
+
+**What tapping the widget does**
+| You tap | It opens |
+| --- | --- |
+| The main story | That story |
+| A "Next up", "Then" or "Still unread" line | That story |
+| The word | The Word card |
+| Anywhere else | The list of today's stories |
+
+## Code layout
 
 ```
 MorningBrief/

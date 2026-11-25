@@ -55,7 +55,7 @@ struct StoryView: View {
             .opacity(index == 0 ? 0.4 : 1)
             .accessibilityLabel("Previous story")
 
-            Button(model.isLastUnread(index) ? "Finish" : "Next story") { model.next() }
+            Button(model.isLastStory(index) ? "Finish" : "Next story") { model.next() }
                 .buttonStyle(PrimaryButtonStyle())
         }
     }
@@ -113,7 +113,9 @@ struct StoryText: View {
 
     /// "AI · NOV 18 · BIG STORY" in small grey capitals.
     private var kicker: some View {
-        Text((story.isBig ? "\(story.topic.label) · \(story.date) · Big story" : "\(story.topic.label) · \(story.date)").uppercased())
+        // "Today" / "Yesterday" / "Nov 18", relative to when the brief was made.
+        let date = model.brief.dateLabel(for: story)
+        return Text((story.isBig ? "\(story.topic.label) · \(date) · Big story" : "\(story.topic.label) · \(date)").uppercased())
             .font(.caption2.weight(.medium))
             .tracking(0.6)
             .foregroundStyle(Theme.textSecondary)

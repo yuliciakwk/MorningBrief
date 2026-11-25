@@ -50,7 +50,7 @@ struct LargeBriefView: View {
             }
 
             if let term = entry.brief.term {
-                WidgetWord(term: term, story: entry.brief.termStory)
+                WidgetWord(term: term)
                     .padding(.top, 14)
             }
 
@@ -87,7 +87,7 @@ struct MediumBriefView: View {
     }
 }
 
-/// Small: just the word. No header. Tapping opens the story the word comes from.
+/// Small: just the word. No header. Tapping opens the Word card.
 struct SmallBriefView: View {
     @Environment(\.edition) private var edition
     let entry: BriefEntry
@@ -109,7 +109,7 @@ struct SmallBriefView: View {
                         .lineLimit(3)
                     Spacer(minLength: 0)
                 }
-                .widgetURL(entry.brief.termStory?.deepLink)
+                .widgetURL(Term.deepLink) // the term opens the Word card
             } else if let lead = entry.lead {
                 // No word (e.g. a headlines-only day): show the lead headline instead.
                 VStack(alignment: .leading, spacing: 4) {
@@ -133,7 +133,6 @@ struct SmallBriefView: View {
 struct WidgetWord: View {
     @Environment(\.edition) private var edition
     let term: Term
-    let story: Story?
 
     var body: some View {
         let content = VStack(alignment: .leading, spacing: 2) {
@@ -150,11 +149,7 @@ struct WidgetWord: View {
                 .lineLimit(2)
         }
         .leadingText()
-        if let story {
-            Link(destination: story.deepLink) { content }
-        } else {
-            content
-        }
+        Link(destination: Term.deepLink) { content } // opens the Word card
     }
 }
 

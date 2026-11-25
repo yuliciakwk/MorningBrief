@@ -118,12 +118,14 @@ nonisolated struct AnthropicClient: Sendable {
         - term.word: the term.
         - term.definition: what it means in plain English, at most 70 characters.
         - term.storyId: the url of the story it comes from, copied exactly.
+        - term.example: one plain-English sentence that shows what the term means, ideally with \
+        an everyday comparison (at most 120 characters).
         """
     }
 
     /// JSON schema for the reply:
     /// `{ "stories": [ { topic, title, summary, simple, source, url, date, isBig, highlight, widgetSummary, widgetShort } ],
-    ///    "term": { word, definition, storyId } }`.
+    ///    "term": { word, definition, storyId, example } }`.
     static var schema: [String: Any] { [
         "type": "object",
         "properties": [
@@ -155,8 +157,9 @@ nonisolated struct AnthropicClient: Sendable {
                     "word": ["type": "string"],
                     "definition": ["type": "string"],
                     "storyId": ["type": "string"],
+                    "example": ["type": "string"],
                 ],
-                "required": ["word", "definition", "storyId"],
+                "required": ["word", "definition", "storyId", "example"],
                 "additionalProperties": false,
             ],
         ],
@@ -212,7 +215,10 @@ nonisolated struct AnthropicClient: Sendable {
               !term.definition.trimmingCharacters(in: .whitespaces).isEmpty,
               stories.contains(where: { $0.url == term.storyId })
         else { return nil }
-        return term
+        var cleaned = term
+        let example = term.example?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        cleaned.example = example.isEmpty ? nil : example // the Word card simply skips a missing example
+        return cleaned
     }
 
     // MARK: - Response types

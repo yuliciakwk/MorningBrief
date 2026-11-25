@@ -97,7 +97,17 @@ No extra API calls at night: everything comes from today's cached brief.
 - Timeline entries at 5:00 AM, 7:00 AM (new brief) and 7:00 PM, plus a reload when stories
   are marked read in the app.
 - Tapping the lead story deep-links to it (`morningbrief://story/{id}`); tapping "Next up",
-  "Still unread" or the term opens that story; tapping elsewhere opens the overview.
+  "Then" or "Still unread" opens that story; tapping the term opens the Word card
+  (`morningbrief://word`); tapping elsewhere opens the overview.
+
+## App behaviour (keep it predictable)
+- Next/Back always move one story in order (1→2→3→4→5), never skipping read stories.
+  On the last story, Next goes to the Done screen.
+- A story is marked read after it has been open for 3 seconds (with the panel open).
+- Dates show "Today" or "Yesterday" relative to when the brief was made; older stories
+  show a short date ("Nov 18"). Sample stories are dated today.
+- Word card: the term (bold), its definition, one plain-English example sentence
+  (`term.example` in the AI JSON) and a secondary link "From: {story headline}".
 - Remove from the old widget: level, streak, progress bar, coloured topic labels,
   the 4-row headline list.
 

@@ -174,12 +174,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     /// Handles morningbrief://open (from the widget). Also launches the app if it wasn't running.
-    /// Also handles morningbrief://story/{id}, which opens that story (tapped in the widget).
+    /// Also handles morningbrief://story/{id} (opens that story) and morningbrief://word
+    /// (opens the Word card), both tapped in the widget.
     func application(_ application: NSApplication, open urls: [URL]) {
         guard let url = urls.first(where: { $0.scheme == "morningbrief" }) else { return }
         // Wait one run-loop turn so the status item exists when we're launched by the URL.
         DispatchQueue.main.async {
-            if url.host == "story" {
+            if url.host == "word" {
+                self.model.openWord() // the term, tapped in the widget
+            } else if url.host == "story" {
                 // URL.path is already percent-decoded: "/One shared tool, 178 hacked websites"
                 self.model.openStory(id: String(url.path.dropFirst()))
             } else if self.model.screen != .settings {

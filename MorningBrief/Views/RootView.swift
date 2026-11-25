@@ -58,6 +58,8 @@ struct RootView: View {
                 StoryView(index: index)
             case .story:
                 OverviewView() // the brief changed under us; fall back safely
+            case .word:
+                WordView()
             case .done:
                 DoneView()
             case .settings:
@@ -121,6 +123,12 @@ struct RootView: View {
                 if model.stories.indices.contains(index), let url = URL(string: model.stories[index].url) {
                     openURL(url)
                 }
+            default: return .ignored
+            }
+        case .word:
+            switch key {
+            case .return: model.openTermStory()
+            case .leftArrow: model.backToOverview()
             default: return .ignored
             }
         case .done:

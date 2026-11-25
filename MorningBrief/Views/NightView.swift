@@ -22,7 +22,7 @@ struct NightView: View {
             }
 
             if let term = model.brief.term {
-                WordSection(term: term) { model.openTermStory() }
+                WordSection(term: term) { model.openWord() }
                     .padding(.horizontal, Theme.pagePadding)
                     .padding(.vertical, 4)
             }

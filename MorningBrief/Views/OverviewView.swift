@@ -20,7 +20,7 @@ struct OverviewView: View {
                 .padding(.bottom, 8)
 
             if let term = model.brief.term {
-                WordSection(term: term) { model.openTermStory() }
+                WordSection(term: term) { model.openWord() }
                     .padding(.horizontal, Theme.pagePadding)
                     .padding(.bottom, 20)
             }
@@ -174,7 +174,7 @@ struct WordSection: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .buttonStyle(RowButtonStyle())
-        .accessibilityHint("Opens the story it comes from")
+        .accessibilityHint("Opens the word card")
     }
 }
 

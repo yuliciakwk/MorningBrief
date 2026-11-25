@@ -86,6 +86,11 @@ nonisolated struct Term: Codable, Hashable, Sendable {
     var definition: String
     /// Which story it comes from (that story's url).
     var storyId: String
+    /// One plain-English sentence using the term. Optional: older caches have none.
+    var example: String? = nil
+
+    /// `morningbrief://word` opens the Word card in the panel.
+    static let deepLink = URL(string: "morningbrief://word")!
 }
 
 /// A day's brief: five stories plus where they came from.
@@ -120,6 +125,47 @@ nonisolated struct Brief: Codable, Hashable, Sendable {
 
     /// Unread stories in brief order.
     func unread(_ readIDs: Set<String>) -> [Story] { stories.filter { !readIDs.contains($0.id) } }
+
+    /// "Today" or "Yesterday" (relative to when this brief was made), otherwise the short
+    /// date such as "Nov 18". Falls back to the story's own text if the date can't be read.
+    func dateLabel(for story: Story, calendar: Calendar = .current) -> String {
+        guard let date = Self.storyDate(story.date, near: generatedAt, calendar: calendar) else { return story.date }
+        let made = calendar.startOfDay(for: generatedAt)
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: made).day ?? 99
+        switch days {
+        case 0: return "Today"
+        case 1: return "Yesterday"
+        default: return story.date
+        }
+    }
+
+    /// Reads "Nov 18" (which has no year) as the most recent Nov 18 on or before `reference`.
+    static func storyDate(_ text: String, near reference: Date, calendar: Calendar = .current) -> Date? {
+        for locale in [Locale(identifier: "en_US_POSIX"), Locale.current] {
+            let formatter = DateFormatter()
+            formatter.locale = locale
+            formatter.calendar = calendar
+            formatter.timeZone = calendar.timeZone
+            formatter.dateFormat = "MMM d"
+            guard let parsed = formatter.date(from: text.trimmingCharacters(in: .whitespaces)) else { continue }
+            let parts = calendar.dateComponents([.month, .day], from: parsed)
+            let year = calendar.component(.year, from: reference)
+            guard var date = calendar.date(from: DateComponents(year: year, month: parts.month, day: parts.day)) else { continue }
+            // "Dec 31" read on Jan 1 belongs to last year.
+            if date > reference.addingTimeInterval(24 * 60 * 60),
+               let lastYear = calendar.date(byAdding: .year, value: -1, to: date) { date = lastYear }
+            return date
+        }
+        return nil
+    }
+
+    /// Short "Nov 18"-style date, in the same format the stories use.
+    static func shortDate(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "MMM d"
+        return formatter.string(from: date)
+    }
 
     /// A rough reading time: about 35 seconds per story.
     var readingMinutes: Int { max(1, Int((Double(stories.count) * 35 / 60).rounded())) }

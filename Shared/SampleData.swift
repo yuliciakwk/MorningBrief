@@ -2,14 +2,22 @@ import Foundation
 
 /// Built-in stories so the UI works before networking or an API key is set up.
 nonisolated enum SampleData {
+    /// All sample stories are dated the day the brief is made, so they show as "Today".
     static func brief(for date: Date = Date()) -> Brief {
-        Brief(day: DayKey.string(for: date), generatedAt: date, kind: .sample, stories: stories, term: term)
+        let today = Brief.shortDate(date)
+        let dated = stories.map { story in
+            var story = story
+            story.date = today
+            return story
+        }
+        return Brief(day: DayKey.string(for: date), generatedAt: date, kind: .sample, stories: dated, term: term)
     }
 
     static let term = Term(
         word: "Supply chain attack",
         definition: "Hacking one shared supplier to reach every company that uses it.",
-        storyId: "https://www.techmeme.com"
+        storyId: "https://www.techmeme.com",
+        example: "It's like poisoning one flour mill to reach every bakery that buys its flour."
     )
 
     static let stories: [Story] = [
