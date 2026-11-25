@@ -49,9 +49,21 @@ enum Theme {
     static let buttonHeight: CGFloat = 46
     static let minTapSize: CGFloat = 44
 
-    /// SF Pro Rounded, used for headlines. Bold is reserved for the one focal headline.
-    static func headline(_ size: CGFloat, weight: Font.Weight = .bold) -> Font {
-        .system(size: size, weight: weight, design: .rounded)
+    /// SF Pro semibold (not rounded), used for headlines. Semibold is reserved for the one
+    /// focal headline on each screen; body text stays SF Pro regular.
+    static func headline(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
+        .system(size: size, weight: weight)
+    }
+
+    /// Headlines are tightened slightly so they read as one solid line.
+    static let headlineTracking: CGFloat = -0.2
+}
+
+extension View {
+    /// The headline style in one call: SF Pro semibold plus the slight tightening.
+    func headlineFont(_ size: CGFloat, weight: Font.Weight = .semibold) -> some View {
+        font(Theme.headline(size, weight: weight))
+            .tracking(Theme.headlineTracking)
     }
 }
 

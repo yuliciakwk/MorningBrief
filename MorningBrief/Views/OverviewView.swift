@@ -103,7 +103,7 @@ struct StoryRow: View {
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
                 Text(story.title)
-                    .font(Theme.headline(17, weight: .medium))
+                    .headlineFont(17, weight: .medium)
                     .foregroundStyle(isRead ? Theme.textSecondary : Theme.textPrimary)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)

@@ -13,7 +13,7 @@ struct DoneView: View {
                     .font(.callout.weight(.medium))
                     .foregroundStyle(Theme.textSecondary)
                 Text("You're caught up.")
-                    .font(Theme.headline(32))
+                    .headlineFont(32)
                     .foregroundStyle(Theme.textPrimary)
                 Text("Next brief: tomorrow at 7:00 AM")
                     .font(.callout)

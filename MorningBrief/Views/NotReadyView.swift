@@ -16,7 +16,7 @@ struct NotReadyView: View {
                 .foregroundStyle(Theme.textSecondary)
                 .padding(.bottom, 8)
             Text("Your brief arrives at \(arrivalTime).")
-                .font(Theme.headline(32))
+                .headlineFont(32)
                 .foregroundStyle(Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, 32)

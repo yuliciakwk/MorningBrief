@@ -17,7 +17,7 @@ cached brief. WidgetKit timeline entries at 7 PM and 5 AM make the widget switch
 ## Design principles (follow these strictly)
 - Clean and minimal, in Apple's style, but NOT a copy of Apple News.
 - One focal point per widget size. **Only the most important text is bold**
-  (the headline in large/medium, the term in small). Everything else is regular or
+  (the headline in large/medium, the term in small), in semibold. Everything else is regular or
   medium weight in grey. No borders, cards, dividers or coloured topic labels,
   except the single hairline noted below.
 - The signature detail is a **highlighter mark** on the one key fact in each story.
@@ -28,7 +28,10 @@ cached brief. WidgetKit timeline entries at 7 PM and 5 AM make the widget switch
 - Text: primary #F5F5F7, body #AEAEB2, secondary #8E8E93, header label #98989D.
 - Accent: morning #FFD43B (yellow), night #B197FC (lavender). The accent is used ONLY for
   the icon, the highlighter, the "New word" label and the progress dashes.
-- Headline font: SF Pro **Rounded**, bold (`.fontDesign(.rounded)`). Everything else: SF Pro.
+- Headline font: SF Pro **semibold** (not rounded), slightly tightened:
+  `.font(.system(size: X, weight: .semibold))` + `.tracking(-0.2)`. Body text: SF Pro regular.
+  (Overview list titles use SF Pro medium with the same tracking, so each screen keeps one
+  semibold focal point.)
 - Highlighter: the key phrase in primary colour, with an accent-coloured marker behind
   the bottom ~48% of the text (accent at 38% opacity morning, 42% night).
   Build it as an AttributedString or Text concatenation with a background shape;
@@ -40,9 +43,9 @@ cached brief. WidgetKit timeline entries at 7 PM and 5 AM make the widget switch
 The prototype was drawn at ~1.6× scale. These are the real point sizes (they replace the
 prototype sizes in the sections below; the popover keeps its own larger sizes):
 - Header ("Morning Brief"/"Night Brief"): 11pt medium; icon 12pt; progress dashes 9×3pt.
-- Small: label 11pt; term 17pt Rounded bold (max 2 lines); definition 11pt (max 3 lines).
-- Medium: headline 15pt Rounded bold (max 2 lines); sentence (`widgetShort`) 12pt (max 2 lines).
-- Large: label 11pt; headline 19pt Rounded bold (max 2 lines); summary 13pt (max 3 lines);
+- Small: label 11pt; term 17pt semibold (max 2 lines); definition 11pt (max 3 lines).
+- Medium: headline 15pt semibold (max 2 lines); sentence (`widgetShort`) 12pt (max 2 lines).
+- Large: label 11pt; headline 19pt semibold (max 2 lines); summary 13pt (max 3 lines);
   "New word" 10pt / term 13pt medium / definition 11pt; "Next up"/"Then" lines 11pt.
 - Padding 16pt; spacing between sections 10–14pt.
 
@@ -67,16 +70,16 @@ on the left; progress dashes on the right.
 
 - **Large**
   1. Label: "{Topic} · {Weekday}" (14pt regular, #8E8E93)
-  2. Lead story headline (the `isBig` story): Rounded bold 29pt, max 2 lines
+  2. Lead story headline (the `isBig` story): semibold 29pt, max 2 lines
   3. `widgetSummary` with the highlighted key fact (17pt, #AEAEB2)
   4. (extra space) "New word" (13pt, accent) / term (17pt medium, primary) /
      definition (15pt, #8E8E93)
   5. Pinned to the bottom, after one hairline (white at 8% opacity):
      "Next up · {headline}" and "Then · {headline}" (15pt regular, labels in #8E8E93),
      single line each, truncated
-- **Medium**: header, then the lead headline (Rounded bold 24pt, max 2 lines), then
+- **Medium**: header, then the lead headline (semibold 24pt, max 2 lines), then
   `widgetShort` with the highlight (17pt).
-- **Small**: "New word" (13pt accent), the term (Rounded bold 25pt), the definition (15pt #8E8E93).
+- **Small**: "New word" (13pt accent), the term (semibold 25pt), the definition (15pt #8E8E93).
   No header.
 
 ## Night edition (7:00 PM – 5:00 AM)
@@ -112,7 +115,7 @@ No extra API calls at night: everything comes from today's cached brief.
   the 4-row headline list.
 
 ## Popover consistency
-Apply the same tokens to the popover: Rounded bold headlines, the highlighter on the
+Apply the same tokens to the popover: SF Pro semibold headlines (tracking -0.2), the highlighter on the
 key fact in the story view, accent colours by time of day (yellow/lavender), the
 sunrise/moon icon and the name in the header, and the same "only one bold thing" rule.
 

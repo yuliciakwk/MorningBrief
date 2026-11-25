@@ -99,7 +99,9 @@ struct BriefWidgetView: View {
             switch family {
             case .systemSmall: SmallBriefView(entry: entry)
             case .systemMedium: MediumBriefView(entry: entry)
-            default: LargeBriefView(entry: entry)
+            case .systemLarge: LargeBriefView(entry: entry)
+            // Only for sizes we don't list in supportedFamilies (never shown in the gallery).
+            default: MediumBriefView(entry: entry)
             }
         }
         .widgetPadding()

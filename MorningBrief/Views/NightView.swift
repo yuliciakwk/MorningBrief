@@ -52,6 +52,7 @@ struct NightView: View {
                     .foregroundStyle(Theme.textSecondary)
                 Text(story.title)
                     .font(isLead ? Theme.headline(24) : .system(size: 17))
+                    .tracking(isLead ? Theme.headlineTracking : 0)
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)

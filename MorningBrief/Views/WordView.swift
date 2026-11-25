@@ -43,7 +43,7 @@ struct WordView: View {
                 .foregroundStyle(edition.accent)
 
             Text(term.word)
-                .font(Theme.headline(27)) // the one bold thing on this screen
+                .headlineFont(27) // the one bold thing on this screen
                 .foregroundStyle(Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
 

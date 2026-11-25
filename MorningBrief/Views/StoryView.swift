@@ -88,7 +88,7 @@ struct StoryText: View {
             }
 
             Text(story.title)
-                .font(Theme.headline(27)) // the one bold thing on this screen
+                .headlineFont(27) // the one bold thing on this screen
                 .foregroundStyle(Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
 
