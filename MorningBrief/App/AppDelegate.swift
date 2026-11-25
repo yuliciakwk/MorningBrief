@@ -119,24 +119,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.isShown ? closePanel() : showPanel()
     }
 
+    /// The one way the panel opens: clicking the icon, ⌥⌘B and widget links all come here, so it
+    /// always appears in the same spot, hanging from the menu bar icon.
     func showPanel() {
-        guard !popover.isShown else { return }
-        // A menu bar app isn't "active" by default; activate it so the panel gets keyboard input.
-        NSApp.activate()
+        guard statusItem != nil else { return } // not launched yet; the URL handler waits for it
+        guard !popover.isShown else { focusPanel(); return }
         fitPanelToScreen()
-        if let button = statusItem.button, isStatusItemVisible {
+        if let button = statusItem.button, isStatusItemPlaced {
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         } else {
-            // The icon is hidden (e.g. a full menu bar on a MacBook with a notch), so anchor the
-            // panel to an invisible point at the top-right of the screen instead.
+            // macOS never placed our icon on a screen (e.g. the menu bar is too full), so anchor
+            // to an invisible point at the top-right of the screen instead.
             let anchor = positionedFallbackAnchor()
             anchor.orderFrontRegardless()
             if let view = anchor.contentView {
                 popover.show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
             }
         }
-        popover.contentViewController?.view.window?.makeKey()
+        focusPanel()
         model.panelDidOpen()
+        log.notice("Panel opened. Anchored to \(self.isStatusItemPlaced ? "status item" : "fallback", privacy: .public); icon at \(NSStringFromRect(self.statusItem.button?.window?.frame ?? .zero), privacy: .public), panel at \(NSStringFromRect(self.popover.contentViewController?.view.window?.frame ?? .zero), privacy: .public)")
+    }
+
+    /// A menu bar app isn't "active" by default; activate it so the panel gets keyboard input.
+    private func focusPanel() {
+        NSApp.activate()
+        popover.contentViewController?.view.window?.makeKey()
+    }
+
+    /// True once macOS has put our icon's window on a screen. Right after a launch (e.g. from a
+    /// widget tap) this is briefly false, which used to send the panel to the fallback spot.
+    /// When the app is launched by a URL, the URL arrives before applicationDidFinishLaunching,
+    /// so the status item may not even exist yet (hence `statusItem?`).
+    /// The window also starts out zero-height at (0, 0), so check it really sits in the menu bar.
+    private var isStatusItemPlaced: Bool {
+        guard let window = statusItem?.button?.window, let screen = window.screen else { return false }
+        return window.frame.height > 0 && window.frame.minY >= screen.visibleFrame.maxY - 1
+    }
+
+    /// Runs `action` as soon as the icon has been placed (checks every 50 ms, gives up after 3 s).
+    private func whenStatusItemIsPlaced(attempt: Int = 0, _ action: @escaping () -> Void) {
+        if isStatusItemPlaced || (statusItem != nil && attempt >= 60) { return action() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            self.whenStatusItemIsPlaced(attempt: attempt + 1, action)
+        }
     }
 
     /// At most 760pt tall on big screens; less on small ones (e.g. a 13" MacBook with the Dock showing),
@@ -145,20 +171,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let screen = statusItem.button?.window?.screen ?? NSScreen.main
         let available = (screen?.visibleFrame.height ?? Theme.panelSize.height) - 24 // room for the arrow
         model.maxPanelHeight = min(Theme.panelSize.height, max(480, available))
-    }
-
-    /// False when macOS has hidden our icon, which happens when the menu bar is too full and
-    /// items end up behind the camera notch.
-    private var isStatusItemVisible: Bool {
-        guard let window = statusItem.button?.window,
-              window.occlusionState.contains(.visible),
-              let screen = window.screen ?? NSScreen.main
-        else { return false }
-        // On notched screens, anything left of the right-hand menu bar area is behind the notch.
-        if let rightArea = screen.auxiliaryTopRightArea, window.frame.minX < rightArea.minX {
-            return false
-        }
-        return screen.frame.contains(window.frame.origin)
     }
 
     /// A 1×1 transparent window just under the menu bar, near the right edge of the screen.
@@ -190,18 +202,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     /// (opens the Word card), both tapped in the widget.
     func application(_ application: NSApplication, open urls: [URL]) {
         guard let url = urls.first(where: { $0.scheme == "morningbrief" }) else { return }
-        // Wait one run-loop turn so the status item exists when we're launched by the URL.
-        DispatchQueue.main.async {
-            if url.host == "word" {
-                self.model.openWord() // the term, tapped in the widget
-            } else if url.host == "story" {
-                // URL.path is already percent-decoded: "/One shared tool, 178 hacked websites"
-                self.model.openStory(id: String(url.path.dropFirst()))
-            } else if self.model.screen != .settings {
-                // A plain "open" (tapping elsewhere on the widget) shows the overview.
-                self.model.reviewStories()
-            }
-            self.showPanel()
+        whenStatusItemIsPlaced {
+            self.showPanel() // same spot as clicking the icon or ⌥⌘B
+            self.navigate(to: url)
+        }
+    }
+
+    private func navigate(to url: URL) {
+        if url.host == "word" {
+            model.openWord() // the term, tapped in the widget
+        } else if url.host == "story" {
+            // URL.path is already percent-decoded: "/One shared tool, 178 hacked websites"
+            model.openStory(id: String(url.path.dropFirst()))
+        } else if model.screen != .settings {
+            // A plain "open" (tapping elsewhere on the widget) shows the overview.
+            model.reviewStories()
         }
     }
 
