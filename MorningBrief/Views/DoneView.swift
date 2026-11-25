@@ -117,7 +117,7 @@ struct StreakCard: View {
 
     private func color(for day: ActivityDay) -> Color {
         if day.isDone { return Topic.bigTech.tint }
-        if day.isWeekend { return Theme.card }
+        if day.isWeekend { return Theme.cardBorder.opacity(0.4) } // dimmer: weekends are optional
         return Theme.cardBorder
     }
 }
