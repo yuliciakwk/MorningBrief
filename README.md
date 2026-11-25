@@ -1,0 +1,101 @@
+# Morning Brief
+
+A small macOS menu bar app (plus a desktop widget) that gives you a short tech news brief every
+morning: 5 stories, each summarised in 2–3 sentences, with a "Explain it simply" version, and
+light gamification (XP, levels and a weekday streak).
+
+- Lives in the menu bar, with no Dock icon. Click the newspaper icon or press **⌥⌘B** anywhere.
+- At 7:00 AM it fetches Techmeme and The Verge, and Claude (`claude-haiku-5-5`) picks and
+  summarises the 5 most important stories.
+- Works offline from a cache. If an update fails, you see the last brief with a Retry banner.
+- Sample data mode, so everything works before you add an API key.
+
+Built with Swift 6 and SwiftUI for macOS 14+. The panel is SwiftUI, hosted in an AppKit
+`NSPopover` so the widget and the hotkey can open it.
+
+## Requirements
+
+- macOS 14 or later, Xcode 16 or later (built with Xcode 27)
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen): `brew install xcodegen`
+- An Anthropic API key for real summaries (optional; without one you get sample data or plain headlines)
+
+## Generate and open the project
+
+The Xcode project is generated from `project.yml`, so it isn't committed.
+
+```sh
+xcodegen generate
+open MorningBrief.xcodeproj
+```
+
+Run `xcodegen generate` again whenever you add or remove files or change `project.yml`.
+Make build-setting changes in `project.yml`, not in Xcode: Xcode changes are overwritten the
+next time you generate.
+
+### Signing (one-time)
+
+The App Group (shared data between the app and widget) and the widget itself need the app to be
+signed with your Apple ID team:
+
+1. Xcode → **Settings → Accounts**: make sure your Apple ID is added.
+2. Copy `Config/Signing.local.xcconfig.example` to `Config/Signing.local.xcconfig`
+   (git-ignored) and put your **Team ID** in it (Xcode → Settings → Accounts → your team).
+3. `xcodegen generate`, then in Xcode select the **MorningBrief** scheme and press **⌘R**.
+   If Xcode asks to register the App Group `group.com.yulikwok.morningbrief`, allow it.
+
+Then click the newspaper icon in the menu bar.
+
+## Add your API key
+
+1. Create a key at [console.anthropic.com](https://console.anthropic.com/settings/keys).
+2. Open the panel → **gear icon** → paste the key → **Save key**.
+
+The key is stored in your Mac's **Keychain** (service `com.yulikwok.morningbrief`), never in the
+source code or any file in this repo. Saving a key turns off sample data and fetches today's
+brief straight away. You can switch sample data back on in Settings at any time.
+
+## Add the widget to your desktop
+
+1. Run the app at least once from Xcode (that installs the widget extension).
+2. Right-click the desktop → **Edit Widgets…** (or open Notification Center → Edit Widgets).
+3. Search for **Morning Brief** and drag the small or medium size onto the desktop.
+
+Clicking the widget opens the panel through the `morningbrief://open` URL.
+
+## How it works
+
+```
+MorningBrief/
+  App/            main.swift (entry), AppDelegate (status item, popover, hotkey, URL), Hotkey
+  Views/          Overview, Story, Done, Settings, Not ready; Components/ (buttons, pills, ring…)
+  ViewModels/     BriefModel: navigation, reading progress, loading/refreshing
+  Services/       FeedConfig (feeds, model, refresh hour), RSSParser, AnthropicClient,
+                  BriefService (pipeline), Keychain
+Shared/           Used by the app and the widget: models, theme, progress/streak, App Group store,
+                  sample data
+MorningBriefWidget/  WidgetKit extension (small + medium)
+```
+
+- **Pipeline:** `BriefService` downloads the feeds in parallel, parses them with `XMLParser` (RSS and
+  Atom), mixes the newest ~20 headlines and sends them to the Messages API with a JSON schema
+  (structured output). The reply is checked (exactly 5 stories, exactly one "Big story", links
+  must come from the feeds). If anything fails it falls back to plain headlines.
+- **Cache:** the brief is saved as `brief.json` in the App Group container, then
+  `WidgetCenter.shared.reloadAllTimelines()` updates the widget.
+- **Refresh:** on launch if the cache is older than today, every day at 7:00 AM, and after the
+  Mac wakes. Before 7:00 AM you see "Your brief arrives at 7:00 AM" with an option to read
+  yesterday's brief.
+- **Progress:** one `ProgressState` value (XP, completed days, read stories, resume position) saved
+  as JSON in the App Group `UserDefaults`, so the widget can show your level and streak.
+  +20 XP per story, +40 for the Big story, a new level every 500 XP. The streak counts consecutive
+  finished weekdays, and weekends never break it.
+
+To add feeds or change the refresh time, edit `MorningBrief/Services/FeedConfig.swift`.
+
+## Keyboard
+
+| Where    | Keys |
+|----------|------|
+| Anywhere | ⌥⌘B toggles the panel |
+| Overview | ↑ ↓ choose · ↵ open · esc close |
+| Story    | ← → previous/next · space Summary ↔ Simple · ↵ open the original |
