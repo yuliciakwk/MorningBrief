@@ -16,7 +16,7 @@ struct RootView: View {
         ZStack {
             screen
                 // A new `id` tells SwiftUI this is a *different* view, so it runs the transition.
-                .id(model.screen)
+                .id(showsNotReady ? nil : model.screen)
                 .transition(screenTransition)
         }
         .frame(width: Theme.panelSize.width, height: Theme.panelSize.height)
@@ -24,6 +24,7 @@ struct RootView: View {
         .background(Theme.background)
         .preferredColorScheme(.dark)
         .animation(screenAnimation, value: model.screen)
+        .animation(screenAnimation, value: showsNotReady)
         // Keyboard handling
         .focusable()
         .focusEffectDisabled() // no blue ring around the whole panel
@@ -39,14 +40,24 @@ struct RootView: View {
     /// `@ViewBuilder` lets a property return different view types from a `switch`.
     @ViewBuilder
     private var screen: some View {
-        switch model.screen {
-        case .overview:
-            OverviewView()
-        case .story(let index):
-            StoryView(index: index)
-        case .done:
-            DoneView()
+        if showsNotReady {
+            NotReadyView()
+        } else {
+            switch model.screen {
+            case .overview:
+                OverviewView()
+            case .story(let index):
+                StoryView(index: index)
+            case .done:
+                DoneView()
+            case .settings:
+                SettingsView()
+            }
         }
+    }
+
+    private var showsNotReady: Bool {
+        model.isWaitingForToday && model.screen != .settings
     }
 
     // MARK: - Animation
@@ -72,7 +83,14 @@ struct RootView: View {
             closePanel()
             return .handled
         }
+        if showsNotReady {
+            guard key == .return else { return .ignored }
+            model.readPreviousBrief()
+            return .handled
+        }
         switch model.screen {
+        case .settings:
+            return .ignored
         case .overview:
             switch key {
             case .upArrow: model.moveSelection(by: -1)

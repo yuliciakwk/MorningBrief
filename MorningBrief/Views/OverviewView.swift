@@ -10,12 +10,19 @@ struct OverviewView: View {
             header
                 .padding(.horizontal, Theme.pagePadding)
                 .padding(.top, Theme.pagePadding)
-                .padding(.bottom, 20)
+                .padding(.bottom, 16)
 
-            storyList
-                .padding(.horizontal, 12)
+            banner
+                .padding(.horizontal, Theme.pagePadding)
 
-            Spacer(minLength: 16)
+            // Scrolls only if long headlines don't fit; otherwise it sits still.
+            ScrollView {
+                storyList
+                    .padding(.horizontal, 12)
+            }
+            .scrollIndicators(.never)
+            .scrollBounceBehavior(.basedOnSize)
+            .padding(.bottom, 12)
 
             primaryButton
                 .padding(.horizontal, Theme.pagePadding)
@@ -39,8 +46,34 @@ struct OverviewView: View {
                     .foregroundStyle(Theme.textSecondary)
             }
             Spacer()
+            Button { model.openSettings() } label: {
+                Image(systemName: "gearshape")
+                    .font(.body)
+                    .frame(width: Theme.minTapSize, height: Theme.minTapSize)
+            }
+            .buttonStyle(TextButtonStyle(color: Theme.textTertiary))
+            .accessibilityLabel("Settings")
+            .help("Settings")
             ProgressRing(done: model.readCount, total: model.stories.count)
         }
+    }
+
+    /// "Couldn't update · Retry", "Updating…", or a note about headlines-only/sample mode.
+    @ViewBuilder
+    private var banner: some View {
+        Group {
+            if case .failed = model.loadState {
+                StatusBanner(message: "Couldn't update", actionTitle: "Retry") { model.refresh() }
+            } else if model.loadState == .loading {
+                StatusBanner(message: "Updating today's brief…")
+            } else if model.brief.kind == .headlines {
+                StatusBanner(message: model.hasAPIKey ? "Summaries unavailable, showing headlines" : "Add an API key for summaries",
+                             actionTitle: model.hasAPIKey ? "Retry" : "Settings") {
+                    model.hasAPIKey ? model.refresh() : model.openSettings()
+                }
+            }
+        }
+        .padding(.bottom, 12)
     }
 
     private var subtitle: String {

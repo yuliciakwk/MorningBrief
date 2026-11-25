@@ -1,11 +1,20 @@
 import Foundation
 import Observation
+import WidgetKit
 
 /// The screens the panel can show.
 enum Screen: Hashable {
     case overview
     case story(Int)
     case done
+    case settings
+}
+
+/// Whether a refresh is running or the last one failed.
+enum LoadState: Equatable {
+    case idle
+    case loading
+    case failed(String)
 }
 
 /// The single source of truth for the panel.
@@ -17,7 +26,10 @@ final class BriefModel {
     var brief: Brief = SampleData.brief()
     /// Saved to the App Group every time it changes, so the widget sees it and it survives relaunch.
     var progress: ProgressState {
-        didSet { SharedStore.saveProgress(progress) }
+        didSet {
+            SharedStore.saveProgress(progress)
+            if progress.readByBrief != oldValue.readByBrief { WidgetCenter.shared.reloadAllTimelines() }
+        }
     }
     var screen: Screen = .overview
     /// Used to slide new screens in from the right (forward) or the left (back).
@@ -29,9 +41,23 @@ final class BriefModel {
     /// Bumped each time the popover opens, so the root view can take keyboard focus again.
     var panelOpenCount = 0
 
+    // Data loading
+    var loadState: LoadState = .idle
+    /// True before 7:00 AM when only yesterday's brief is available ("Not ready yet" screen).
+    var isWaitingForToday = false
+    var hasAPIKey = Keychain.readAPIKey() != nil
+    var useSampleData: Bool {
+        didSet { SharedStore.defaults.set(useSampleData, forKey: "useSampleData") }
+    }
+
+    @ObservationIgnored private var dailyRefreshTask: Task<Void, Never>?
+
     init() {
         progress = SharedStore.loadProgress()
-        restorePosition()
+        // Sample data is on until you add an API key (or turn it off in Settings).
+        let saved = SharedStore.defaults.object(forKey: "useSampleData") as? Bool
+        useSampleData = saved ?? (Keychain.readAPIKey() == nil)
+        loadCachedBrief()
     }
 
     // MARK: - Derived values (computed from the stored ones above)
@@ -54,6 +80,11 @@ final class BriefModel {
     /// True when every other story is read, so the button should say "Finish".
     func isLastUnread(_ index: Int) -> Bool {
         stories.indices.allSatisfy { $0 == index || isRead(stories[$0]) }
+    }
+
+    /// A new brief is waiting that you haven't opened the panel for yet (menu bar dot).
+    var hasUnseenBrief: Bool {
+        brief.isToday && !allRead && progress.lastSeenBriefID != brief.id
     }
 
     // MARK: - Navigation
@@ -99,6 +130,8 @@ final class BriefModel {
         go(to: .overview, back: true)
     }
 
+    func openSettings() { go(to: .settings) }
+
     func moveSelection(by delta: Int) {
         guard !stories.isEmpty else { return }
         if isKeyboardSelecting {
@@ -109,10 +142,118 @@ final class BriefModel {
 
     func panelDidOpen() {
         panelOpenCount += 1
+        progress.lastSeenBriefID = brief.id
+        refreshIfNeeded()
     }
 
     func panelDidClose() {
         isKeyboardSelecting = false
+    }
+
+    // MARK: - Loading and refreshing
+
+    /// Call once at launch: refresh if the cache is stale, and schedule the 7:00 AM refreshes.
+    func start() {
+        refreshIfNeeded()
+        scheduleDailyRefresh()
+    }
+
+    /// Shows the cached brief (or sample data) immediately, so the panel is never blank.
+    func loadCachedBrief() {
+        if !useSampleData, let cached = SharedStore.loadBrief(), cached.kind != .sample {
+            brief = cached
+        } else {
+            brief = SampleData.brief()
+        }
+        restorePosition()
+    }
+
+    /// Refreshes when the brief is older than today, but not before 7:00 AM.
+    func refreshIfNeeded(now: Date = Date()) {
+        if useSampleData {
+            if !brief.isToday { loadCachedBrief() } // keep the sample's date current
+            isWaitingForToday = false
+            return
+        }
+        guard brief.kind == .sample || !brief.isToday else { return }
+
+        let hour = Calendar.current.component(.hour, from: now)
+        let haveOlderBrief = brief.kind != .sample
+        if hour < FeedConfig.refreshHour && haveOlderBrief {
+            isWaitingForToday = true
+        } else {
+            refresh()
+        }
+    }
+
+    /// Fetches a new brief now. On failure, keeps showing the last one with a Retry banner.
+    func refresh() {
+        guard loadState != .loading, !useSampleData else { return }
+        loadState = .loading
+        Task {
+            do {
+                let newBrief = try await BriefService.makeBrief(apiKey: Keychain.readAPIKey())
+                brief = newBrief
+                isWaitingForToday = false
+                loadState = .idle
+                if screen != .settings { restorePosition() }
+            } catch {
+                loadState = .failed(error.localizedDescription)
+            }
+        }
+    }
+
+    /// "Read yesterday's brief" on the Not ready screen.
+    func readPreviousBrief() {
+        isWaitingForToday = false
+        go(to: .overview, back: true)
+    }
+
+    private func scheduleDailyRefresh() {
+        dailyRefreshTask?.cancel()
+        dailyRefreshTask = Task {
+            while !Task.isCancelled {
+                let next = Self.nextRefreshDate(after: Date())
+                // Task.sleep uses ContinuousClock, which keeps counting while the Mac sleeps,
+                // so a missed 7:00 AM fires right after wake.
+                try? await Task.sleep(for: .seconds(max(1, next.timeIntervalSinceNow)))
+                guard !Task.isCancelled else { return }
+                refreshIfNeeded()
+            }
+        }
+    }
+
+    static func nextRefreshDate(after date: Date) -> Date {
+        Calendar.current.nextDate(
+            after: date,
+            matching: DateComponents(hour: FeedConfig.refreshHour, minute: 0),
+            matchingPolicy: .nextTime
+        ) ?? date.addingTimeInterval(24 * 60 * 60)
+    }
+
+    // MARK: - Settings
+
+    func saveAPIKey(_ key: String) throws {
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        try Keychain.saveAPIKey(trimmed)
+        hasAPIKey = true
+        setSampleData(false)
+    }
+
+    func removeAPIKey() {
+        Keychain.deleteAPIKey()
+        hasAPIKey = false
+    }
+
+    func setSampleData(_ on: Bool) {
+        useSampleData = on
+        loadState = .idle
+        isWaitingForToday = false
+        let current = screen
+        loadCachedBrief()
+        screen = current // stay on the Settings screen
+        refreshIfNeeded()
     }
 
     // MARK: - Private helpers
@@ -123,15 +264,27 @@ final class BriefModel {
         savePosition()
     }
 
+    private func markRead(_ index: Int) {
+        guard stories.indices.contains(index) else { return }
+        progress.markRead(stories[index], in: brief)
+    }
+
+    /// Looks after `index` first, then wraps around to the start, skipping read stories.
+    private func nextUnread(after index: Int) -> Int? {
+        let order = Array(stories.indices.dropFirst(index + 1)) + Array(stories.indices.prefix(index))
+        return order.first { !isRead(stories[$0]) }
+    }
+
     // MARK: - Resume where you left off
 
     private func savePosition() {
-        let resume: ProgressState.Resume = switch screen {
+        let resume: ProgressState.Resume? = switch screen {
         case .overview: .init(briefID: brief.id, screen: "overview", storyIndex: selectedIndex)
         case .story(let index): .init(briefID: brief.id, screen: "story", storyIndex: index)
         case .done: .init(briefID: brief.id, screen: "done", storyIndex: 0)
+        case .settings: nil // don't reopen into Settings
         }
-        progress.resume = resume
+        if let resume { progress.resume = resume }
     }
 
     /// Goes back to the saved screen, but only if it belongs to the brief we're showing.
@@ -150,16 +303,5 @@ final class BriefModel {
             screen = .overview
             selectedIndex = stories.indices.contains(resume.storyIndex) ? resume.storyIndex : 0
         }
-    }
-
-    private func markRead(_ index: Int) {
-        guard stories.indices.contains(index) else { return }
-        progress.markRead(stories[index], in: brief)
-    }
-
-    /// Looks after `index` first, then wraps around to the start, skipping read stories.
-    private func nextUnread(after index: Int) -> Int? {
-        let order = Array(stories.indices.dropFirst(index + 1)) + Array(stories.indices.prefix(index))
-        return order.first { !isRead(stories[$0]) }
     }
 }
