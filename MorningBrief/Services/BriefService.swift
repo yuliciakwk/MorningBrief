@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import WidgetKit
 
@@ -8,11 +9,27 @@ nonisolated enum BriefService {
         var errorDescription: String? { "Couldn't load any headlines. Check your connection." }
     }
 
-    /// Builds today's brief. Throws only when there's nothing at all to show (e.g. offline);
+    enum Outcome {
+        case updated(Brief)
+        /// The headlines are the same as in today's cached brief, so nothing was regenerated.
+        case upToDate
+    }
+
+    /// Builds today's brief. Downloads the feeds first (free) and only calls Claude (paid) when
+    /// the headlines differ from today's cached brief.
+    /// Throws only when there's nothing at all to show (e.g. offline);
     /// if Claude fails, it falls back to plain headlines instead.
-    static func makeBrief(apiKey: String?, now: Date = Date()) async throws -> Brief {
+    static func makeBrief(apiKey: String?, now: Date = Date()) async throws -> Outcome {
         let items = await fetchHeadlines()
         guard !items.isEmpty else { throw ServiceError.noHeadlines }
+
+        let hash = fingerprint(of: items)
+        if let cached = SharedStore.loadBrief(),
+           cached.day == DayKey.string(for: now),
+           cached.headlinesHash == hash,
+           cached.kind == .live || apiKey == nil { // a headlines-only brief still deserves a Claude retry
+            return .upToDate
+        }
 
         var kind = Brief.Kind.headlines
         var stories = fallbackStories(from: items)
@@ -20,6 +37,7 @@ nonisolated enum BriefService {
 
         if let apiKey {
             do {
+                SharedStore.recordAPICall(now: now)
                 (stories, term) = try await AnthropicClient(apiKey: apiKey).writeBrief(from: items)
                 kind = .live
             } catch {
@@ -27,10 +45,18 @@ nonisolated enum BriefService {
             }
         }
 
-        let brief = Brief(day: DayKey.string(for: now), generatedAt: now, kind: kind, stories: stories, term: term)
+        let brief = Brief(day: DayKey.string(for: now), generatedAt: now, kind: kind, stories: stories,
+                          term: term, headlinesHash: hash)
         SharedStore.saveBrief(brief)
         WidgetCenter.shared.reloadAllTimelines()
-        return brief
+        return .updated(brief)
+    }
+
+    /// SHA-256 of the headlines' links and titles. Sorted, because feeds finish downloading
+    /// in a random order and that shouldn't count as a change.
+    static func fingerprint(of items: [FeedItem]) -> String {
+        let text = items.map { "\($0.link)\t\($0.title)" }.sorted().joined(separator: "\n")
+        return SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
     /// Downloads all feeds at the same time and mixes them, newest first.

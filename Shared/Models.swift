@@ -108,6 +108,9 @@ nonisolated struct Brief: Codable, Hashable, Sendable {
     var stories: [Story]
     /// "New word" / "This morning's word". Optional: older caches and headline briefs have none.
     var term: Term? = nil
+    /// Fingerprint of the RSS headlines this brief was written from, so "Refresh now" can skip
+    /// the Claude API when nothing changed. Optional: older caches have none.
+    var headlinesHash: String? = nil
 
     /// Progress is stored per brief, so sample data and real data never mix.
     var id: String { kind == .sample ? "\(day)-sample" : day }

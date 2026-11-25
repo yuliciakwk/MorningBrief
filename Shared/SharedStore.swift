@@ -57,6 +57,27 @@ nonisolated enum SharedStore {
         return loadBrief() ?? SampleData.brief()
     }
 
+    // MARK: - API usage
+
+    private static let apiUsageKey = "apiUsage.v1"
+
+    /// "yyyy-MM", the month the counter belongs to.
+    private static func monthKey(for date: Date) -> String {
+        String(DayKey.string(for: date).prefix(7))
+    }
+
+    /// How many Claude API calls were made this calendar month (resets on the 1st).
+    static func apiCallsThisMonth(now: Date = Date()) -> Int {
+        guard let usage = defaults.dictionary(forKey: apiUsageKey),
+              usage["month"] as? String == monthKey(for: now) else { return 0 }
+        return usage["count"] as? Int ?? 0
+    }
+
+    static func recordAPICall(now: Date = Date()) {
+        let count = apiCallsThisMonth(now: now) + 1
+        defaults.set(["month": monthKey(for: now), "count": count], forKey: apiUsageKey)
+    }
+
     // MARK: - Brief cache
 
     /// The most recent brief, or nil if nothing has been fetched yet.

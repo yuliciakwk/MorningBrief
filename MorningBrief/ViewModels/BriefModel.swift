@@ -16,6 +16,8 @@ enum Screen: Hashable {
 enum LoadState: Equatable {
     case idle
     case loading
+    /// "Refresh now" found the same headlines as the current brief, so Claude wasn't called.
+    case upToDate
     case failed(String)
 }
 
@@ -53,6 +55,8 @@ final class BriefModel {
     /// True before 7:00 AM when only yesterday's brief is available ("Not ready yet" screen).
     var isWaitingForToday = false
     var hasAPIKey = Keychain.readAPIKey() != nil
+    /// Claude API calls made this calendar month (shown in Settings).
+    var apiCallsThisMonth = SharedStore.apiCallsThisMonth()
     var useSampleData: Bool {
         didSet {
             SharedStore.useSampleDataSetting = useSampleData
@@ -263,13 +267,20 @@ final class BriefModel {
         guard loadState != .loading, !useSampleData else { return }
         loadState = .loading
         Task {
+            defer { apiCallsThisMonth = SharedStore.apiCallsThisMonth() }
             do {
-                let newBrief = try await BriefService.makeBrief(apiKey: Keychain.readAPIKey())
-                brief = newBrief
-                if isPanelOpen { progress.lastSeenBriefID = newBrief.id } // you're looking at it
-                isWaitingForToday = false
-                loadState = .idle
-                if screen != .settings { restorePosition() }
+                switch try await BriefService.makeBrief(apiKey: Keychain.readAPIKey()) {
+                case .updated(let newBrief):
+                    brief = newBrief
+                    if isPanelOpen { progress.lastSeenBriefID = newBrief.id } // you're looking at it
+                    isWaitingForToday = false
+                    loadState = .idle
+                    if screen != .settings { restorePosition() }
+                case .upToDate:
+                    if brief.kind == .sample || !brief.isToday { loadCachedBrief() }
+                    isWaitingForToday = false
+                    loadState = .upToDate
+                }
             } catch {
                 loadState = .failed(error.localizedDescription)
             }

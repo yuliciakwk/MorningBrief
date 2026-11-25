@@ -109,6 +109,9 @@ struct SettingsView: View {
             Button(model.loadState == .loading ? "Updating…" : "Refresh now") { model.refresh() }
                 .buttonStyle(SecondaryButtonStyle())
                 .disabled(model.useSampleData || model.loadState == .loading)
+            Text(apiUsageText)
+                .font(.caption)
+                .foregroundStyle(Theme.textTertiary)
         }
         .cardStyle()
     }
@@ -117,11 +120,17 @@ struct SettingsView: View {
         if model.useSampleData { return "Sample data is on. Turn it off to load real news." }
         if case .failed(let message) = model.loadState { return "Last update failed: \(message)" }
         let time = model.brief.generatedAt.formatted(date: .abbreviated, time: .shortened)
+        if model.loadState == .upToDate { return "Already up to date · no new headlines since \(time)." }
         switch model.brief.kind {
         case .live: return "Summarised by Claude · updated \(time)."
         case .headlines: return "Headlines only (no summaries) · updated \(time)."
         case .sample: return "Not loaded yet."
         }
+    }
+
+    private var apiUsageText: String {
+        let count = model.apiCallsThisMonth
+        return "\(count) Claude API \(count == 1 ? "call" : "calls") this month. Refresh only calls Claude when the headlines change."
     }
 
     private func save() {
