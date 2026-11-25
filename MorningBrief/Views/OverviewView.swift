@@ -53,18 +53,17 @@ struct OverviewView: View {
         VStack(spacing: 2) {
             // `Array(...enumerated())` gives us each story with its position.
             ForEach(Array(model.stories.enumerated()), id: \.element.id) { index, story in
-                StoryRow(story: story, isRead: model.isRead(story), isSelected: index == model.selectedIndex)
+                Button { model.open(index) } label: {
+                    StoryRow(story: story, isRead: model.isRead(story))
+                }
+                .buttonStyle(RowButtonStyle(isSelected: index == model.selectedIndex))
             }
         }
     }
 
     private var primaryButton: some View {
-        Button(primaryTitle) {}
-            .font(.body.weight(.semibold))
-            .frame(maxWidth: .infinity, minHeight: Theme.buttonHeight)
-            .background(Theme.primaryButton, in: RoundedRectangle(cornerRadius: Theme.buttonRadius))
-            .foregroundStyle(Theme.primaryButtonText)
-            .buttonStyle(.plain)
+        Button(primaryTitle) { model.startOrContinue() }
+            .buttonStyle(PrimaryButtonStyle())
     }
 
     private var primaryTitle: String {
@@ -79,7 +78,6 @@ struct OverviewView: View {
 struct StoryRow: View {
     let story: Story
     let isRead: Bool
-    let isSelected: Bool
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -112,7 +110,6 @@ struct StoryRow: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, minHeight: Theme.minTapSize, alignment: .leading)
-        .background(isSelected ? Theme.hover : .clear, in: RoundedRectangle(cornerRadius: Theme.buttonRadius))
     }
 }
 
