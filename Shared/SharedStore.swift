@@ -41,6 +41,22 @@ nonisolated enum SharedStore {
         defaults.set(data, forKey: progressKey)
     }
 
+    // MARK: - Sample data setting
+
+    static let useSampleDataKey = "useSampleData"
+
+    /// nil means "never chosen" (the app then decides based on whether an API key exists).
+    static var useSampleDataSetting: Bool? {
+        get { defaults.object(forKey: useSampleDataKey) as? Bool }
+        set { defaults.set(newValue, forKey: useSampleDataKey) }
+    }
+
+    /// What the widget should show: sample data in sample mode, otherwise the cached brief.
+    static func briefForDisplay() -> Brief {
+        if useSampleDataSetting ?? true { return SampleData.brief() }
+        return loadBrief() ?? SampleData.brief()
+    }
+
     // MARK: - Brief cache
 
     /// The most recent brief, or nil if nothing has been fetched yet.

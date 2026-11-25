@@ -47,7 +47,10 @@ final class BriefModel {
     var isWaitingForToday = false
     var hasAPIKey = Keychain.readAPIKey() != nil
     var useSampleData: Bool {
-        didSet { SharedStore.defaults.set(useSampleData, forKey: "useSampleData") }
+        didSet {
+            SharedStore.useSampleDataSetting = useSampleData
+            WidgetCenter.shared.reloadAllTimelines()
+        }
     }
 
     @ObservationIgnored private var dailyRefreshTask: Task<Void, Never>?
@@ -55,8 +58,7 @@ final class BriefModel {
     init() {
         progress = SharedStore.loadProgress()
         // Sample data is on until you add an API key (or turn it off in Settings).
-        let saved = SharedStore.defaults.object(forKey: "useSampleData") as? Bool
-        useSampleData = saved ?? (Keychain.readAPIKey() == nil)
+        useSampleData = SharedStore.useSampleDataSetting ?? (Keychain.readAPIKey() == nil)
         loadCachedBrief()
     }
 

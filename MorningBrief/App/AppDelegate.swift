@@ -69,6 +69,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.performClose(nil)
     }
 
+    /// Handles morningbrief://open (from the widget). Also launches the app if it wasn't running.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard urls.contains(where: { $0.scheme == "morningbrief" }) else { return }
+        // Wait one run-loop turn so the status item exists when we're launched by the URL.
+        DispatchQueue.main.async { self.showPanel() }
+    }
+
     // NSPopoverDelegate: called however the popover closes (click outside, esc, hotkey).
     func popoverDidClose(_ notification: Notification) {
         model.panelDidClose()

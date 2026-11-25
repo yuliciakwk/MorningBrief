@@ -43,6 +43,10 @@ targets:
         LSApplicationCategoryType: public.app-category.news
         # Menu bar only: no Dock icon, no app menu.
         LSUIElement: true
+        # morningbrief://open opens the panel (used by the widget).
+        CFBundleURLTypes:
+          - CFBundleURLName: com.yulikwok.morningbrief
+            CFBundleURLSchemes: [morningbrief]
     entitlements:
       path: MorningBrief/Resources/MorningBrief.entitlements
       properties:
@@ -50,7 +54,37 @@ targets:
         com.apple.security.network.client: true
         com.apple.security.application-groups:
           - group.com.yulikwok.morningbrief
+    dependencies:
+      # Builds the widget and embeds it inside the app (Contents/PlugIns).
+      - target: MorningBriefWidget
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yulikwok.morningbrief
         PRODUCT_NAME: MorningBrief
+
+  MorningBriefWidget:
+    type: app-extension
+    platform: macOS
+    sources:
+      - MorningBriefWidget
+      - Shared
+    info:
+      path: MorningBriefWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Morning Brief
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: MorningBriefWidget/MorningBriefWidget.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.application-groups:
+          - group.com.yulikwok.morningbrief
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.yulikwok.morningbrief.widget
+        PRODUCT_NAME: MorningBriefWidget
+        SKIP_INSTALL: YES
