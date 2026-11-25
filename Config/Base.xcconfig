@@ -1,0 +1,11 @@
+// Shared build settings for both targets.
+//
+// Signing: by default the app is signed "to run locally" (ad-hoc, no Apple ID needed).
+// To sign with your Apple ID team (needed for the App Group and the widget), copy
+// Signing.local.xcconfig.example to Signing.local.xcconfig and fill in your Team ID.
+// Signing.local.xcconfig is git-ignored.
+
+MB_DEVELOPMENT_TEAM =
+MB_CODE_SIGN_IDENTITY = -
+
+#include? "Signing.local.xcconfig"

@@ -1,0 +1,61 @@
+import AppKit
+import SwiftUI
+
+/// Owns the menu bar icon (NSStatusItem) and the panel (NSPopover).
+///
+/// We use AppKit here instead of SwiftUI's `MenuBarExtra` because we need to open the panel
+/// from code (from the widget's URL and the global hotkey), and `MenuBarExtra` can't do that.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var statusItem: NSStatusItem!
+    private let popover = NSPopover()
+    let model = BriefModel()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        setUpStatusItem()
+        setUpPopover()
+    }
+
+    // MARK: - Setup
+
+    private func setUpStatusItem() {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        guard let button = statusItem.button else { return }
+        let image = NSImage(systemSymbolName: "newspaper", accessibilityDescription: "Morning Brief")
+        image?.isTemplate = true // lets macOS tint it for light/dark menu bars
+        button.image = image
+        button.target = self
+        button.action = #selector(togglePanel)
+    }
+
+    private func setUpPopover() {
+        // `.transient` closes the popover when you click anywhere outside it.
+        popover.behavior = .transient
+        popover.animates = true
+        popover.contentSize = Theme.panelSize
+        popover.appearance = NSAppearance(named: .darkAqua) // dark mode only for v1
+
+        // NSHostingController is the bridge that puts a SwiftUI view inside AppKit.
+        // `.environment(model)` hands the shared model to every SwiftUI view inside.
+        let root = RootView(closePanel: { [weak self] in self?.closePanel() })
+            .environment(model)
+        popover.contentViewController = NSHostingController(rootView: root)
+    }
+
+    // MARK: - Showing and hiding
+
+    @objc func togglePanel() {
+        popover.isShown ? closePanel() : showPanel()
+    }
+
+    func showPanel() {
+        guard let button = statusItem.button, !popover.isShown else { return }
+        // A menu bar app isn't "active" by default; activate it so the panel gets keyboard input.
+        NSApp.activate()
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        popover.contentViewController?.view.window?.makeKey()
+    }
+
+    func closePanel() {
+        popover.performClose(nil)
+    }
+}

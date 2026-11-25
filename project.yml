@@ -1,0 +1,56 @@
+# XcodeGen spec. Run `xcodegen generate` to (re)create MorningBrief.xcodeproj.
+# Edit this file instead of the project's build settings in Xcode: Xcode changes get
+# overwritten the next time you regenerate.
+name: MorningBrief
+
+options:
+  bundleIdPrefix: com.yulikwok
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+
+configFiles:
+  Debug: Config/Base.xcconfig
+  Release: Config/Base.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    # Code runs on the main actor unless marked otherwise, which is the right default for UI apps.
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_HARDENED_RUNTIME: YES
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: $(MB_DEVELOPMENT_TEAM)
+    CODE_SIGN_IDENTITY: $(MB_CODE_SIGN_IDENTITY)
+    DEAD_CODE_STRIPPING: YES
+
+targets:
+  MorningBrief:
+    type: application
+    platform: macOS
+    sources:
+      - MorningBrief
+      - Shared
+    info:
+      path: MorningBrief/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: Morning Brief
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.news
+        # Menu bar only: no Dock icon, no app menu.
+        LSUIElement: true
+    entitlements:
+      path: MorningBrief/Resources/MorningBrief.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.application-groups:
+          - group.com.yulikwok.morningbrief
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.yulikwok.morningbrief
+        PRODUCT_NAME: MorningBrief
