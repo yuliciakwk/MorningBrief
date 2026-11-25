@@ -54,6 +54,9 @@ final class BriefModel {
     }
 
     @ObservationIgnored private var dailyRefreshTask: Task<Void, Never>?
+    /// The day you tapped "Read yesterday's brief", so reopening doesn't ask again.
+    @ObservationIgnored private var choseYesterdayOn: String?
+    @ObservationIgnored private var isPanelOpen = false
 
     init() {
         progress = SharedStore.loadProgress()
@@ -144,11 +147,13 @@ final class BriefModel {
 
     func panelDidOpen() {
         panelOpenCount += 1
+        isPanelOpen = true
         progress.lastSeenBriefID = brief.id
         refreshIfNeeded()
     }
 
     func panelDidClose() {
+        isPanelOpen = false
         isKeyboardSelecting = false
     }
 
@@ -182,7 +187,7 @@ final class BriefModel {
         let hour = Calendar.current.component(.hour, from: now)
         let haveOlderBrief = brief.kind != .sample
         if hour < FeedConfig.refreshHour && haveOlderBrief {
-            isWaitingForToday = true
+            isWaitingForToday = choseYesterdayOn != DayKey.string(for: now)
         } else {
             refresh()
         }
@@ -196,6 +201,7 @@ final class BriefModel {
             do {
                 let newBrief = try await BriefService.makeBrief(apiKey: Keychain.readAPIKey())
                 brief = newBrief
+                if isPanelOpen { progress.lastSeenBriefID = newBrief.id } // you're looking at it
                 isWaitingForToday = false
                 loadState = .idle
                 if screen != .settings { restorePosition() }
@@ -207,6 +213,7 @@ final class BriefModel {
 
     /// "Read yesterday's brief" on the Not ready screen.
     func readPreviousBrief() {
+        choseYesterdayOn = DayKey.today()
         isWaitingForToday = false
         go(to: .overview, back: true)
     }

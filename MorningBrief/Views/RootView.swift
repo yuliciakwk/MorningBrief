@@ -46,8 +46,10 @@ struct RootView: View {
             switch model.screen {
             case .overview:
                 OverviewView()
-            case .story(let index):
+            case .story(let index) where model.stories.indices.contains(index):
                 StoryView(index: index)
+            case .story:
+                OverviewView() // the brief changed under us; fall back safely
             case .done:
                 DoneView()
             case .settings:
@@ -105,7 +107,9 @@ struct RootView: View {
             case .space:
                 withAnimation(.easeInOut(duration: 0.15)) { model.preferSimple.toggle() }
             case .return:
-                if let url = URL(string: model.stories[index].url) { openURL(url) }
+                if model.stories.indices.contains(index), let url = URL(string: model.stories[index].url) {
+                    openURL(url)
+                }
             default: return .ignored
             }
         case .done:
