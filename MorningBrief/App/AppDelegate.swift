@@ -53,7 +53,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         // `.environment(model)` hands the shared model to every SwiftUI view inside.
         let root = RootView(closePanel: { [weak self] in self?.closePanel() })
             .environment(model)
-        popover.contentViewController = NSHostingController(rootView: root)
+        let host = NSHostingController(rootView: root)
+        host.sizingOptions = [] // the popover decides the size (see fitPanelToScreen)
+        popover.contentViewController = host
     }
 
     // MARK: - Unread dot
@@ -106,12 +108,66 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     func showPanel() {
-        guard let button = statusItem.button, !popover.isShown else { return }
+        guard !popover.isShown else { return }
         // A menu bar app isn't "active" by default; activate it so the panel gets keyboard input.
         NSApp.activate()
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        fitPanelToScreen()
+        if let button = statusItem.button, isStatusItemVisible {
+            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        } else {
+            // The icon is hidden (e.g. a full menu bar on a MacBook with a notch), so anchor the
+            // panel to an invisible point at the top-right of the screen instead.
+            let anchor = positionedFallbackAnchor()
+            anchor.orderFrontRegardless()
+            if let view = anchor.contentView {
+                popover.show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
+            }
+        }
         popover.contentViewController?.view.window?.makeKey()
         model.panelDidOpen()
+    }
+
+    /// 760pt tall on big screens; shorter on small ones (e.g. a 13" MacBook with the Dock showing),
+    /// so the whole panel always fits below the menu bar.
+    private func fitPanelToScreen() {
+        let screen = statusItem.button?.window?.screen ?? NSScreen.main
+        let available = (screen?.visibleFrame.height ?? Theme.panelSize.height) - 24 // room for the arrow
+        popover.contentSize = NSSize(width: Theme.panelSize.width,
+                                     height: min(Theme.panelSize.height, max(560, available)))
+    }
+
+    /// False when macOS has hidden our icon, which happens when the menu bar is too full and
+    /// items end up behind the camera notch.
+    private var isStatusItemVisible: Bool {
+        guard let window = statusItem.button?.window,
+              window.occlusionState.contains(.visible),
+              let screen = window.screen ?? NSScreen.main
+        else { return false }
+        // On notched screens, anything left of the right-hand menu bar area is behind the notch.
+        if let rightArea = screen.auxiliaryTopRightArea, window.frame.minX < rightArea.minX {
+            return false
+        }
+        return screen.frame.contains(window.frame.origin)
+    }
+
+    /// A 1×1 transparent window just under the menu bar, near the right edge of the screen.
+    private lazy var fallbackAnchor: NSWindow = {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1, height: 1),
+                              styleMask: .borderless, backing: .buffered, defer: true)
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.ignoresMouseEvents = true
+        window.level = .statusBar
+        window.collectionBehavior = [.canJoinAllSpaces, .transient, .ignoresCycle]
+        return window
+    }()
+
+    private func positionedFallbackAnchor() -> NSWindow {
+        let screen = NSScreen.main ?? NSScreen.screens[0]
+        let visible = screen.visibleFrame // the screen area below the menu bar
+        let x = visible.maxX - Theme.panelSize.width / 2 - 12
+        fallbackAnchor.setFrameOrigin(NSPoint(x: x, y: visible.maxY - 1))
+        return fallbackAnchor
     }
 
     func closePanel() {
@@ -127,6 +183,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     // NSPopoverDelegate: called however the popover closes (click outside, esc, hotkey).
     func popoverDidClose(_ notification: Notification) {
+        fallbackAnchor.orderOut(nil)
         model.panelDidClose()
     }
 }

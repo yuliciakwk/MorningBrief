@@ -19,7 +19,9 @@ struct RootView: View {
                 .id(showsNotReady ? nil : model.screen)
                 .transition(screenTransition)
         }
-        .frame(width: Theme.panelSize.width, height: Theme.panelSize.height)
+        // Fill whatever size the popover gives us (760pt tall, or less on small screens).
+        .frame(width: Theme.panelSize.width)
+        .frame(maxHeight: .infinity)
         .clipped()
         .background(Theme.background)
         .preferredColorScheme(.dark)
