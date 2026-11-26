@@ -18,7 +18,7 @@ nonisolated enum BriefService {
     /// Builds today's brief. Downloads the feeds first (free) and only calls Claude (paid) when
     /// the headlines differ from today's cached brief.
     /// Throws only when there's nothing at all to show (e.g. offline);
-    /// if Claude fails, it falls back to plain headlines instead.
+    /// if Claude fails, it falls back to plain headlines (unless today already has a Claude brief).
     static func makeBrief(apiKey: String?, now: Date = Date()) async throws -> Outcome {
         let items = await fetchHeadlines()
         guard !items.isEmpty else { throw ServiceError.noHeadlines }
@@ -43,6 +43,13 @@ nonisolated enum BriefService {
             } catch {
                 print("Claude summary failed, using plain headlines: \(error.localizedDescription)")
             }
+        }
+
+        // Claude failed, but today's Claude-written brief is already saved: keep it rather than
+        // replace it with raw feed headlines (this is how the widget once ended up with them).
+        if kind == .headlines, let cached = SharedStore.loadBrief(),
+           cached.day == DayKey.string(for: now), cached.kind == .live {
+            return .updated(cached)
         }
 
         let brief = Brief(day: DayKey.string(for: now), generatedAt: now, kind: kind, stories: stories,
