@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        quitOtherCopies()
         WidgetCenter.shared.reloadAllTimelines() // the widget may have drawn sample data before the fix
         setUpStatusItem()
         setUpPopover()
@@ -41,6 +42,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.model.refreshIfNeeded() }
         }
+    }
+
+    // MARK: - One copy at a time
+
+    /// Two copies (e.g. the installed app and an Xcode run) would both refresh at 7:00 and
+    /// overwrite each other's brief, so the newest launch asks every other copy to quit.
+    ///
+    /// A sandboxed app can't quit other processes directly, so we broadcast a system-wide
+    /// "distributed notification" carrying our process ID, and each copy quits if it isn't us.
+    /// (Sandboxed apps may only attach a plain string, which is why the ID goes in `object`.)
+    private static let newCopyLaunched = Notification.Name("com.yulikwok.morningbrief.newCopyLaunched")
+
+    private func quitOtherCopies() {
+        let myID = String(ProcessInfo.processInfo.processIdentifier)
+        let center = DistributedNotificationCenter.default()
+        center.addObserver(forName: Self.newCopyLaunched, object: nil, queue: .main) { note in
+            guard let senderID = note.object as? String, senderID != myID else { return }
+            NSApp.terminate(nil) // a newer copy started; let it take over
+        }
+        center.postNotificationName(Self.newCopyLaunched, object: myID, userInfo: nil, deliverImmediately: true)
     }
 
     // MARK: - Setup
