@@ -48,7 +48,8 @@ struct StatusBanner: View {
             Text(message)
                 .font(.callout)
                 .foregroundStyle(Theme.textSecondary)
-                .lineLimit(1)
+                .lineLimit(2) // room for a failure reason like "Summaries failed: …"
+                .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             if let actionTitle {
                 Button(actionTitle, action: action)

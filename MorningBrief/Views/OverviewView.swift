@@ -50,7 +50,8 @@ struct OverviewView: View {
             } else if model.loadState == .loading {
                 StatusBanner(message: "Updating today's brief…")
             } else if model.brief.kind == .headlines {
-                StatusBanner(message: model.hasAPIKey ? "Summaries unavailable, showing headlines" : "Add an API key for summaries",
+                StatusBanner(message: !model.hasAPIKey ? "Add an API key for summaries"
+                                : model.summaryError.map { "Summaries failed: \($0)" } ?? "Summaries unavailable, showing headlines",
                              actionTitle: model.hasAPIKey ? "Retry" : "Settings") {
                     model.hasAPIKey ? model.refresh() : model.openSettings()
                 }

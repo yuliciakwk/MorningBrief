@@ -123,7 +123,9 @@ struct SettingsView: View {
         if model.loadState == .upToDate { return "Already up to date · no new headlines since \(time)." }
         switch model.brief.kind {
         case .live: return "Summarised by Claude · updated \(time)."
-        case .headlines: return "Headlines only (no summaries) · updated \(time)."
+        case .headlines:
+            if let reason = model.summaryError { return "Headlines only. Summaries failed: \(reason) · updated \(time)." }
+            return "Headlines only (no summaries) · updated \(time)."
         case .sample: return "Not loaded yet."
         }
     }

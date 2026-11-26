@@ -56,6 +56,8 @@ final class BriefModel {
     /// True before 7:00 AM when only yesterday's brief is available ("Not ready yet" screen).
     var isWaitingForToday = false
     var hasAPIKey = Keychain.readAPIKey() != nil
+    /// Why the last summary attempt failed, in plain words (nil when it worked or wasn't tried).
+    var summaryError: String?
     /// True when macOS is hiding the menu bar icon, so the panel can't open from it.
     var isMenuBarIconHidden = false
     /// Claude API calls made this calendar month (shown in Settings).
@@ -76,6 +78,9 @@ final class BriefModel {
     /// The day you tapped "Read yesterday's brief", so reopening doesn't ask again.
     @ObservationIgnored private var choseYesterdayOn: String?
     @ObservationIgnored private var isPanelOpen = false
+    /// When we last retried summaries on our own, so a failing API isn't called more than every 30 min.
+    @ObservationIgnored private var lastSummaryRetry: Date?
+    static let summaryRetryInterval: TimeInterval = 30 * 60
 
     init() {
         progress = SharedStore.loadProgress()
@@ -261,6 +266,15 @@ final class BriefModel {
             isWaitingForToday = false
             return
         }
+        // Today's brief is plain headlines because Claude failed (e.g. the Mac slept mid-request):
+        // try again after wake or when the panel opens, at most every 30 minutes.
+        if brief.isToday, brief.kind == .headlines, hasAPIKey {
+            if lastSummaryRetry.map({ now.timeIntervalSince($0) >= Self.summaryRetryInterval }) ?? true {
+                lastSummaryRetry = now
+                refresh()
+            }
+            return
+        }
         guard brief.kind == .sample || !brief.isToday else { return }
 
         let hour = Calendar.current.component(.hour, from: now)
@@ -280,8 +294,9 @@ final class BriefModel {
             defer { apiCallsThisMonth = SharedStore.apiCallsThisMonth() }
             do {
                 switch try await BriefService.makeBrief(apiKey: Keychain.readAPIKey()) {
-                case .updated(let newBrief):
+                case .updated(let newBrief, let error):
                     brief = newBrief
+                    summaryError = error
                     if isPanelOpen { progress.lastSeenBriefID = newBrief.id } // you're looking at it
                     isWaitingForToday = false
                     loadState = .idle

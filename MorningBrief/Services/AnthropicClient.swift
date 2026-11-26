@@ -25,6 +25,39 @@ nonisolated struct AnthropicClient: Sendable {
         }
     }
 
+    /// A short, plain-language reason for a failed summary, for the panel and the log.
+    /// Built only from the error type, the HTTP status and the API's own message, so it can
+    /// never contain the API key (the key lives only in the request header, which we never log).
+    static func plainReason(for error: Error) -> String {
+        if let urlError = error as? URLError {
+            switch urlError.code {
+            case .timedOut: return "the request timed out (the Mac may have gone to sleep)"
+            case .notConnectedToInternet, .networkConnectionLost, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed:
+                return "no connection to Claude"
+            default: return urlError.localizedDescription
+            }
+        }
+        if case .http(let code, let message) = error as? ClientError {
+            switch code {
+            case 401: return "the API key was rejected. Check it in Settings"
+            case 429: return "too many requests. Try again in a minute"
+            case 529, 500...599: return "Claude is overloaded right now (\(code))"
+            case 400 where message.localizedCaseInsensitiveContains("credit"): return "your API credit has run out"
+            default: return "API error \(code): \(message)"
+            }
+        }
+        return error.localizedDescription
+    }
+
+    /// Worth one automatic retry: timeouts, dropped connections, overload and rate limits.
+    static func isTemporary(_ error: Error) -> Bool {
+        if let urlError = error as? URLError {
+            return [.timedOut, .networkConnectionLost, .notConnectedToInternet, .cannotConnectToHost].contains(urlError.code)
+        }
+        if case .http(let code, _) = error as? ClientError { return code == 429 || code >= 500 }
+        return false
+    }
+
     /// Returns the 5 stories and (if valid) the day's technical term.
     func writeBrief(from items: [FeedItem]) async throws -> (stories: [Story], term: Term?) {
         var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)

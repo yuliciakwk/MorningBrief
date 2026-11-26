@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import os
 import WidgetKit
 
 /// The whole pipeline: fetch feeds → ask Claude for 5 stories → cache → tell the widget.
@@ -9,8 +10,11 @@ nonisolated enum BriefService {
         var errorDescription: String? { "Couldn't load any headlines. Check your connection." }
     }
 
+    private static let log = Logger(subsystem: "com.yulikwok.morningbrief", category: "Summaries")
+
     enum Outcome {
-        case updated(Brief)
+        /// `summaryError` is a plain-language reason when Claude failed and the brief is headlines only.
+        case updated(Brief, summaryError: String? = nil)
         /// The headlines are the same as in today's cached brief, so nothing was regenerated.
         case upToDate
     }
@@ -34,14 +38,15 @@ nonisolated enum BriefService {
         var kind = Brief.Kind.headlines
         var stories = fallbackStories(from: items)
         var term: Term?
+        var summaryError: String?
 
         if let apiKey {
             do {
-                SharedStore.recordAPICall(now: now)
-                (stories, term) = try await AnthropicClient(apiKey: apiKey).writeBrief(from: items)
+                (stories, term) = try await summarise(items, apiKey: apiKey, now: now)
                 kind = .live
             } catch {
-                print("Claude summary failed, using plain headlines: \(error.localizedDescription)")
+                summaryError = AnthropicClient.plainReason(for: error)
+                log.error("Claude summary failed, using plain headlines: \(summaryError ?? "", privacy: .public)")
             }
         }
 
@@ -56,7 +61,22 @@ nonisolated enum BriefService {
                           term: term, headlinesHash: hash)
         SharedStore.saveBrief(brief)
         WidgetCenter.shared.reloadAllTimelines()
-        return .updated(brief)
+        return .updated(brief, summaryError: summaryError)
+    }
+
+    /// Asks Claude for the brief, retrying once after 3 seconds if the failure looks temporary
+    /// (a timeout, a dropped connection, overload). Each attempt counts as one API call.
+    private static func summarise(_ items: [FeedItem], apiKey: String, now: Date) async throws -> (stories: [Story], term: Term?) {
+        let client = AnthropicClient(apiKey: apiKey)
+        do {
+            SharedStore.recordAPICall(now: now)
+            return try await client.writeBrief(from: items)
+        } catch where AnthropicClient.isTemporary(error) {
+            log.notice("Claude summary failed (\(AnthropicClient.plainReason(for: error), privacy: .public)), retrying once")
+            try await Task.sleep(for: .seconds(3))
+            SharedStore.recordAPICall(now: now)
+            return try await client.writeBrief(from: items)
+        }
     }
 
     /// SHA-256 of the headlines' links and titles. Sorted, because feeds finish downloading
