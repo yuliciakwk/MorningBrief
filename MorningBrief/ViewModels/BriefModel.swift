@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Observation
 import WidgetKit
@@ -55,6 +56,8 @@ final class BriefModel {
     /// True before 7:00 AM when only yesterday's brief is available ("Not ready yet" screen).
     var isWaitingForToday = false
     var hasAPIKey = Keychain.readAPIKey() != nil
+    /// True when macOS is hiding the menu bar icon, so the panel can't open from it.
+    var isMenuBarIconHidden = false
     /// Claude API calls made this calendar month (shown in Settings).
     var apiCallsThisMonth = SharedStore.apiCallsThisMonth()
     var useSampleData: Bool {
@@ -161,6 +164,13 @@ final class BriefModel {
     }
 
     func openSettings() { go(to: .settings) }
+
+    /// Opens System Settings → Menu Bar, where "Allow in the Menu Bar" lists Morning Brief.
+    func openMenuBarSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension") {
+            NSWorkspace.shared.open(url)
+        }
+    }
 
     func moveSelection(by delta: Int) {
         // In the morning you move through all 5 rows; at night through the (up to) 2 stories shown.

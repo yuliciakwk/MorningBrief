@@ -40,7 +40,8 @@ struct OverviewView: View {
         PanelHeader(subtitle: subtitle)
     }
 
-    /// "Couldn't update · Retry", "Updating…", or a note about headlines-only/sample mode.
+    /// "Couldn't update · Retry", "Updating…", a note about headlines-only/sample mode,
+    /// or "Menu bar icon is hidden · Show it".
     @ViewBuilder
     private var banner: some View {
         Group {
@@ -53,6 +54,8 @@ struct OverviewView: View {
                              actionTitle: model.hasAPIKey ? "Retry" : "Settings") {
                     model.hasAPIKey ? model.refresh() : model.openSettings()
                 }
+            } else if model.isMenuBarIconHidden {
+                StatusBanner(message: "Menu bar icon is hidden", actionTitle: "Show it") { model.openMenuBarSettings() }
             }
         }
         .padding(.bottom, 12)

@@ -68,6 +68,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     private func setUpStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        // Undo an earlier removal from the menu bar. (The System Settings → Menu Bar switch
+        // still wins; if that's off, the panel shows a "Menu bar icon is hidden" note.)
+        statusItem.isVisible = true
         guard let button = statusItem.button else { return }
         button.image = Self.statusImage(withDot: false)
         button.target = self
@@ -146,11 +149,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         guard statusItem != nil else { return } // not launched yet; the URL handler waits for it
         guard !popover.isShown else { focusPanel(); return }
         fitPanelToScreen()
+        model.isMenuBarIconHidden = !isStatusItemPlaced
+        if model.isMenuBarIconHidden {
+            log.error("Menu bar icon is hidden by macOS (System Settings → Menu Bar, or a full menu bar), so the panel can't hang from it")
+        }
         if let button = statusItem.button, isStatusItemPlaced {
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         } else {
-            // macOS never placed our icon on a screen (e.g. the menu bar is too full), so anchor
-            // to an invisible point at the top-right of the screen instead.
+            // macOS is hiding our icon (switched off in System Settings → Menu Bar, or no room),
+            // so anchoring to it would put the panel off-screen. Use a point at the top right instead.
             let anchor = positionedFallbackAnchor()
             anchor.orderFrontRegardless()
             if let view = anchor.contentView {
