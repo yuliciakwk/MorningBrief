@@ -96,17 +96,17 @@ nonisolated enum SharedStore {
         set { defaults.set(newValue, forKey: useSampleDataKey) }
     }
 
-    /// What the widget should show: sample data only when sample mode is switched on, or when
-    /// there's truly no brief file yet. (It used to treat "couldn't read the setting" as sample mode,
-    /// which hid the App Group problem.)
-    static func briefForDisplay() -> Brief {
+    /// What the widget should show: sample stories when sample mode is switched on, otherwise the
+    /// brief the app saved. nil means the app hasn't saved one yet (first launch), and the widget
+    /// then shows a placeholder. The widget never fetches news itself.
+    static func briefForWidget() -> Brief? {
         if useSampleDataSetting == true { return SampleData.brief() }
         if let brief = loadBrief() { return brief }
         let path = containerURL.appending(path: briefFile).path
         if FileManager.default.fileExists(atPath: path) {
             log.error("brief.json exists at \(path, privacy: .public) but couldn't be read or decoded")
         }
-        return SampleData.brief()
+        return nil
     }
 
     // MARK: - API usage

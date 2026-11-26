@@ -8,29 +8,30 @@ import WidgetKit
 /// One snapshot of what the widget shows.
 nonisolated struct BriefEntry: TimelineEntry {
     let date: Date
-    let brief: Brief
+    /// The brief the app saved in the App Group, or nil before it has saved one (first launch).
+    let brief: Brief?
+    /// Stories already read, from the progress the app saved in the App Group.
     let readIDs: Set<String>
 
     /// Decided by the entry's own time, so the 7 PM entry draws Night Brief by itself.
     var edition: Edition { Edition.at(date) }
-    var readCount: Int { brief.stories.filter { readIDs.contains($0.id) }.count }
-    var allRead: Bool { !brief.stories.isEmpty && readCount == brief.stories.count }
-    var unread: [Story] { brief.unread(readIDs) }
+    var stories: [Story] { brief?.stories ?? [] }
+    var readCount: Int { stories.filter { readIDs.contains($0.id) }.count }
+    var allRead: Bool { !stories.isEmpty && readCount == stories.count }
+    /// Unread stories, in the same order as the popover.
+    var unread: [Story] { stories.filter { !readIDs.contains($0.id) } }
 
-    /// Morning: the Big story. Night: the first unread story (or the Big story if all are read).
-    var lead: Story? {
-        edition == .night ? (unread.first ?? brief.leadStory) : brief.leadStory
-    }
+    /// The first unread story. nil when everything is read (the widget then says you're caught up).
+    var lead: Story? { unread.first }
 
-    /// "Big Tech · Tuesday", or "You read everything today" at night once you're done.
+    /// "Big Tech · Tuesday".
     var leadLabel: String {
-        if edition == .night && allRead { return "You read everything today" }
-        let weekday = (DayKey.date(from: brief.day) ?? date).formatted(.dateTime.weekday(.wide))
+        let weekday = (brief.flatMap { DayKey.date(from: $0.day) } ?? date).formatted(.dateTime.weekday(.wide))
         return [lead?.topic.label, weekday].compactMap { $0 }.joined(separator: " · ")
     }
 
-    /// Unread stories other than the lead, for "Next up" / "Then" / "Still unread".
-    var otherUnread: [Story] { unread.filter { $0.id != lead?.id } }
+    /// The unread stories after the lead, for "Next up" / "Then" / "Still unread".
+    var otherUnread: [Story] { Array(unread.dropFirst()) }
 
     static func sample(_ edition: Edition, readCount: Int = 2) -> BriefEntry {
         let brief = SampleData.brief()
@@ -60,10 +61,11 @@ nonisolated struct Provider: TimelineProvider {
         completion(Timeline(entries: dates.map(entry(at:)), policy: .atEnd))
     }
 
+    /// Only reads what the app saved: the brief file and the read progress. No network here.
     private func entry(at date: Date) -> BriefEntry {
-        let brief = SharedStore.briefForDisplay()
-        let progress = SharedStore.loadProgress()
-        return BriefEntry(date: date, brief: brief, readIDs: progress.readIDs(for: brief.id))
+        let brief = SharedStore.briefForWidget()
+        let readIDs = brief.map { SharedStore.loadProgress().readIDs(for: $0.id) } ?? []
+        return BriefEntry(date: date, brief: brief, readIDs: readIDs)
     }
 }
 
@@ -97,12 +99,20 @@ struct BriefWidgetView: View {
 
     var body: some View {
         Group {
-            switch family {
-            case .systemSmall: SmallBriefView(entry: entry)
-            case .systemMedium: MediumBriefView(entry: entry)
-            case .systemLarge: LargeBriefView(entry: entry)
-            // Only for sizes we don't list in supportedFamilies (never shown in the gallery).
-            default: MediumBriefView(entry: entry)
+            if entry.brief == nil {
+                MessageView(entry: entry, title: "Your first brief is on its way",
+                            detail: "Open Morning Brief to load today's stories.")
+            } else if entry.allRead {
+                MessageView(entry: entry, title: "You're all caught up",
+                            detail: "New brief at \(Edition.arrivalTime(on: entry.date)).")
+            } else {
+                switch family {
+                case .systemSmall: SmallBriefView(entry: entry)
+                case .systemMedium: MediumBriefView(entry: entry)
+                case .systemLarge: LargeBriefView(entry: entry)
+                // Only for sizes we don't list in supportedFamilies (never shown in the gallery).
+                default: MediumBriefView(entry: entry)
+                }
             }
         }
         .widgetPadding()
@@ -119,3 +129,5 @@ struct BriefWidgetView: View {
 #Preview("Medium · Night", as: .systemMedium) { MorningBriefWidget() } timeline: { BriefEntry.sample(.night) }
 #Preview("Large · Morning", as: .systemLarge) { MorningBriefWidget() } timeline: { BriefEntry.sample(.morning) }
 #Preview("Large · Night", as: .systemLarge) { MorningBriefWidget() } timeline: { BriefEntry.sample(.night) }
+#Preview("Medium · All read", as: .systemMedium) { MorningBriefWidget() } timeline: { BriefEntry.sample(.morning, readCount: 5) }
+#Preview("Medium · No brief yet", as: .systemMedium) { MorningBriefWidget() } timeline: { BriefEntry(date: Date(), brief: nil, readIDs: []) }

@@ -39,4 +39,10 @@ nonisolated enum Edition: String, Sendable {
         }
         .sorted()
     }
+
+    /// "7:00 AM": when the next brief arrives, formatted for the widget.
+    static func arrivalTime(on date: Date, calendar: Calendar = .current) -> String {
+        let time = calendar.date(bySettingHour: newBriefHour, minute: 0, second: 0, of: date) ?? date
+        return time.formatted(date: .omitted, time: .shortened)
+    }
 }

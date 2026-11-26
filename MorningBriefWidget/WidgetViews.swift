@@ -19,7 +19,7 @@ struct WidgetHeader: View {
         HStack {
             EditionLabel(textSize: 11, iconSize: 12)
             Spacer(minLength: 8)
-            ProgressDashes(read: entry.readCount, total: entry.brief.stories.count, dashWidth: 9, dashHeight: 3)
+            ProgressDashes(read: entry.readCount, total: entry.stories.count, dashWidth: 9, dashHeight: 3)
         }
     }
 }
@@ -49,7 +49,7 @@ struct LargeBriefView: View {
                 }
             }
 
-            if let term = entry.brief.term {
+            if let term = entry.brief?.term {
                 WidgetWord(term: term)
                     .padding(.top, 14)
             }
@@ -94,7 +94,7 @@ struct SmallBriefView: View {
 
     var body: some View {
         Group {
-            if let term = entry.brief.term {
+            if let term = entry.brief?.term {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(edition.wordLabel)
                         .font(.system(size: 11))
@@ -189,9 +189,36 @@ struct BottomLines: View {
         if let link { Link(destination: link) { row } } else { row }
     }
 
-    private var arrivalTime: String {
-        let date = Calendar.current.date(bySettingHour: Edition.newBriefHour, minute: 0, second: 0, of: entry.date) ?? entry.date
-        return date.formatted(date: .omitted, time: .shortened)
+    private var arrivalTime: String { Edition.arrivalTime(on: entry.date) }
+}
+
+/// "You're all caught up" / "Your first brief is on its way": the header (except on small, which
+/// has none), one headline and one quiet line, in the same fonts and colours as a story.
+struct MessageView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: BriefEntry
+    let title: String
+    let detail: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if family != .systemSmall {
+                WidgetHeader(entry: entry)
+                    .padding(.bottom, Size.sectionGap)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .headlineFont(family == .systemLarge ? 19 : family == .systemMedium ? 15 : 17)
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(3)
+                Text(detail)
+                    .font(.system(size: family == .systemLarge ? 13 : 12))
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(3)
+            }
+            .leadingText()
+            Spacer(minLength: 0)
+        }
     }
 }
 
