@@ -30,6 +30,14 @@ nonisolated struct BriefEntry: TimelineEntry {
         return [lead?.topic.label, weekday].compactMap { $0 }.joined(separator: " · ")
     }
 
+    /// The saved brief is from an earlier day and it's already morning (5:00 AM or later), so
+    /// today's hasn't arrived yet. Night (until 5:00 AM) still shows yesterday's on purpose.
+    /// Sample stories are always "today".
+    var isWaitingForToday: Bool {
+        guard let brief, brief.kind != .sample, edition == .morning else { return false }
+        return brief.day < DayKey.string(for: date)
+    }
+
     /// The unread stories after the lead, for "Next up" / "Then" / "Still unread".
     var otherUnread: [Story] { Array(unread.dropFirst()) }
 
@@ -38,6 +46,14 @@ nonisolated struct BriefEntry: TimelineEntry {
         let hour = edition == .morning ? 9 : 21
         let date = Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: Date()) ?? Date()
         return BriefEntry(date: date, brief: brief, readIDs: Set(brief.stories.prefix(readCount).map(\.id)))
+    }
+
+    /// 6:00 AM with yesterday's real brief still saved (for the preview).
+    static func waitingForToday() -> BriefEntry {
+        let six = Calendar.current.date(bySettingHour: 6, minute: 0, second: 0, of: Date()) ?? Date()
+        var old = SampleData.brief(for: six.addingTimeInterval(-86_400))
+        old.kind = .live
+        return BriefEntry(date: six, brief: old, readIDs: [])
     }
 }
 
@@ -102,6 +118,12 @@ struct BriefWidgetView: View {
             if entry.brief == nil {
                 MessageView(entry: entry, title: "Your first Skim is on its way",
                             detail: "Open Skim to load today's stories.")
+            } else if entry.isWaitingForToday {
+                let time = Edition.arrivalTime(on: entry.date)
+                let beforeArrival = Calendar.current.component(.hour, from: entry.date) < Edition.newBriefHour
+                MessageView(entry: entry,
+                            title: beforeArrival ? "Your Skim arrives at \(time)" : "Today's Skim is on its way",
+                            detail: beforeArrival ? "Open Skim to read yesterday's." : "Open Skim to load today's stories.")
             } else if entry.allRead {
                 MessageView(entry: entry, title: "You're all caught up",
                             detail: "New Skim at \(Edition.arrivalTime(on: entry.date)).")
@@ -130,4 +152,5 @@ struct BriefWidgetView: View {
 #Preview("Large · Morning", as: .systemLarge) { MorningBriefWidget() } timeline: { BriefEntry.sample(.morning) }
 #Preview("Large · Night", as: .systemLarge) { MorningBriefWidget() } timeline: { BriefEntry.sample(.night) }
 #Preview("Medium · All read", as: .systemMedium) { MorningBriefWidget() } timeline: { BriefEntry.sample(.morning, readCount: 5) }
+#Preview("Medium · 6 AM, yesterday's brief", as: .systemMedium) { MorningBriefWidget() } timeline: { BriefEntry.waitingForToday() }
 #Preview("Medium · No brief yet", as: .systemMedium) { MorningBriefWidget() } timeline: { BriefEntry(date: Date(), brief: nil, readIDs: []) }

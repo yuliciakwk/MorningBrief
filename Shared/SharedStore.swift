@@ -96,17 +96,24 @@ nonisolated enum SharedStore {
         set { defaults.set(newValue, forKey: useSampleDataKey) }
     }
 
-    /// What the widget should show: sample stories when sample mode is switched on, otherwise the
-    /// brief the app saved. nil means the app hasn't saved one yet (first launch), and the widget
-    /// then shows a placeholder. The widget never fetches news itself.
-    static func briefForWidget() -> Brief? {
-        if useSampleDataSetting == true { return SampleData.brief() }
-        if let brief = loadBrief() { return brief }
+    /// The one rule for which brief to show, used by both the panel and the widget so they always
+    /// agree: fresh sample stories in sample mode, otherwise the saved real brief (a saved sample
+    /// brief doesn't count). nil means no real brief has been saved yet.
+    static func briefToShow(useSampleData: Bool) -> Brief? {
+        if useSampleData { return SampleData.brief() }
+        let saved = loadBrief()
+        if let saved, saved.kind != .sample { return saved }
         let path = containerURL.appending(path: briefFile).path
-        if FileManager.default.fileExists(atPath: path) {
+        if saved == nil, FileManager.default.fileExists(atPath: path) {
             log.error("brief.json exists at \(path, privacy: .public) but couldn't be read or decoded")
         }
         return nil
+    }
+
+    /// What the widget should show. The app always saves its sample-mode choice (see BriefModel),
+    /// so the widget follows the same setting as the panel. The widget never fetches news itself.
+    static func briefForWidget() -> Brief? {
+        briefToShow(useSampleData: useSampleDataSetting == true)
     }
 
     // MARK: - API usage

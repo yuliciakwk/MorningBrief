@@ -113,6 +113,17 @@ No extra API calls at night: everything comes from today's cached brief.
 - Tapping the lead story deep-links to it (`morningbrief://story/{id}`); tapping "Next up",
   "Then" or "Still unread" opens that story; tapping the term opens the Word card
   (`morningbrief://word`); tapping elsewhere opens the overview.
+- Progress dashes are lit by position: one dash per story in reading order, lit if that story
+  is read (reading only story 3 lights the third dash). Same in the popover header.
+- The widget and the popover pick the brief with one rule (`SharedStore.briefToShow`): fresh
+  sample stories in sample mode, otherwise the saved real brief. The app always saves its
+  sample-mode choice to the App Group so the widget follows it.
+- From 5:00 AM, if the saved brief is from an earlier day, the widget shows a message instead of
+  yesterday's stories: "Your Skim arrives at 7:00 AM" (before 7) or "Today's Skim is on its way"
+  (after 7, until the app saves the new one), with no progress dashes. Night (7 PM – 5 AM) still
+  shows the day's brief on purpose.
+- The arrival line says "Today · New Skim at 7:00 AM" from midnight to 7:00 AM and "Tomorrow · …"
+  otherwise, in the widget and the Night popover.
 
 ## App behaviour (keep it predictable)
 - Next/Back always move one story in order (1→2→3→4→5), never skipping read stories.

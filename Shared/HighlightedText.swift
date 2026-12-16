@@ -87,10 +87,11 @@ struct HighlighterRenderer: TextRenderer {
     }
 }
 
-/// Five small dashes: accent for read stories, faint white for unread.
+/// Five small dashes, one per story in reading order: accent if that story is read, faint white
+/// if not. Lit by position, so reading only story 3 lights the third dash, not the first.
 struct ProgressDashes: View {
-    let read: Int
-    let total: Int
+    /// One flag per story, in brief order.
+    let readFlags: [Bool]
     /// Popover 14×5; the widget uses 9×3.
     var dashWidth: CGFloat = 14
     var dashHeight: CGFloat = 5
@@ -98,14 +99,14 @@ struct ProgressDashes: View {
 
     var body: some View {
         HStack(spacing: dashHeight < 4 ? 2 : 3) {
-            ForEach(0..<max(total, 0), id: \.self) { index in
+            ForEach(readFlags.indices, id: \.self) { index in
                 RoundedRectangle(cornerRadius: min(3, dashHeight / 2))
-                    .fill(index < read ? edition.accent : Theme.dashUnread)
+                    .fill(readFlags[index] ? edition.accent : Theme.dashUnread)
                     .frame(width: dashWidth, height: dashHeight)
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(read) of \(total) stories read")
+        .accessibilityLabel("\(readFlags.filter { $0 }.count) of \(readFlags.count) stories read")
     }
 }
 

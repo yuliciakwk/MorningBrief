@@ -19,7 +19,10 @@ struct WidgetHeader: View {
         HStack {
             EditionLabel(textSize: 11, iconSize: 12)
             Spacer(minLength: 8)
-            ProgressDashes(read: entry.readCount, total: entry.stories.count, dashWidth: 9, dashHeight: 3)
+            // Yesterday's progress would be misleading while waiting for today's Skim.
+            if !entry.isWaitingForToday {
+                ProgressDashes(readFlags: entry.stories.map { entry.readIDs.contains($0.id) }, dashWidth: 9, dashHeight: 3)
+            }
         }
     }
 }
@@ -154,7 +157,7 @@ struct WidgetWord: View {
 }
 
 /// After one hairline: "Next up · …" / "Then · …" in the morning,
-/// "Still unread · …" / "Tomorrow · New Skim at 7:00 AM" at night.
+/// "Still unread · …" / "Tomorrow · New Skim at 7:00 AM" at night ("Today" after midnight).
 struct BottomLines: View {
     let entry: BriefEntry
 
@@ -171,10 +174,10 @@ struct BottomLines: View {
                     let then = entry.otherUnread[1]
                     line("Then", then.title, link: then.deepLink)
                 }
-                if entry.otherUnread.isEmpty { line("Tomorrow", "New Skim at \(arrivalTime)", link: nil) }
+                if entry.otherUnread.isEmpty { line(arrivalDay, "New Skim at \(arrivalTime)", link: nil) }
             } else {
                 if let still = entry.otherUnread.first { line("Still unread", still.title, link: still.deepLink) }
-                line("Tomorrow", "New Skim at \(arrivalTime)", link: nil)
+                line(arrivalDay, "New Skim at \(arrivalTime)", link: nil)
             }
         }
     }
@@ -190,6 +193,7 @@ struct BottomLines: View {
     }
 
     private var arrivalTime: String { Edition.arrivalTime(on: entry.date) }
+    private var arrivalDay: String { Edition.arrivalDay(on: entry.date) }
 }
 
 /// "You're all caught up" / "Your first Skim is on its way": the header (except on small, which

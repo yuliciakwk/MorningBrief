@@ -137,7 +137,7 @@ struct PanelHeader: View {
             HStack(alignment: .center, spacing: 12) {
                 EditionLabel()
                 Spacer()
-                ProgressDashes(read: model.readCount, total: model.stories.count)
+                ProgressDashes(readFlags: model.stories.map(model.isRead))
                 Button { model.openSettings() } label: {
                     Image(systemName: "gearshape")
                         .font(.body)

@@ -31,7 +31,7 @@ struct NightView: View {
                 storyButton(picks[1], label: "Still unread", isLead: false)
             }
 
-            Label("Tomorrow · New Skim at \(arrivalTime)", systemImage: "sunrise")
+            Label("\(Edition.arrivalDay(on: Date())) · New Skim at \(arrivalTime)", systemImage: "sunrise")
                 .font(.system(size: 15))
                 .foregroundStyle(Theme.textSecondary)
                 .padding(.horizontal, Theme.pagePadding)

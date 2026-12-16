@@ -86,6 +86,9 @@ final class BriefModel {
         progress = SharedStore.loadProgress()
         // Sample data is on until you add an API key (or turn it off in Settings).
         useSampleData = SharedStore.useSampleDataSetting ?? (Keychain.readAPIKey() == nil)
+        // didSet doesn't run in init: save the choice so the widget (which can't read the
+        // Keychain) uses the same brief as the panel.
+        if SharedStore.useSampleDataSetting == nil { SharedStore.useSampleDataSetting = useSampleData }
         loadCachedBrief()
     }
 
@@ -250,11 +253,8 @@ final class BriefModel {
 
     /// Shows the cached brief (or sample data) immediately, so the panel is never blank.
     func loadCachedBrief() {
-        if !useSampleData, let cached = SharedStore.loadBrief(), cached.kind != .sample {
-            brief = cached
-        } else {
-            brief = SampleData.brief()
-        }
+        // Same rule as the widget; before the first real brief is saved, show samples, not a blank panel.
+        brief = SharedStore.briefToShow(useSampleData: useSampleData) ?? SampleData.brief()
         restorePosition()
     }
 

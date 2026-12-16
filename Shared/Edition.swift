@@ -40,6 +40,11 @@ nonisolated enum Edition: String, Sendable {
         .sorted()
     }
 
+    /// "Today" from midnight until 7:00 AM (the new Skim is later today), otherwise "Tomorrow".
+    static func arrivalDay(on date: Date, calendar: Calendar = .current) -> String {
+        calendar.component(.hour, from: date) < newBriefHour ? "Today" : "Tomorrow"
+    }
+
     /// "7:00 AM": when the next brief arrives, formatted for the widget.
     static func arrivalTime(on date: Date, calendar: Calendar = .current) -> String {
         let time = calendar.date(bySettingHour: newBriefHour, minute: 0, second: 0, of: date) ?? date
