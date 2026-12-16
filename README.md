@@ -1,13 +1,13 @@
 # Skim
 
-A small macOS menu bar app (plus a desktop widget) that gives you a short tech news brief every
+A small macOS menu bar app (plus a desktop widget) that gives you a short tech news Skim every
 morning: 5 stories, each summarised in 2–3 sentences, with a "Explain it simply" version, and
 light gamification (XP, levels and a weekday streak).
 
 - Lives in the menu bar, with no Dock icon. Click the newspaper icon or press **⌥⌘B** anywhere.
 - At 7:00 AM it fetches Techmeme and The Verge, and Claude (`claude-haiku-5-5`) picks and
   summarises the 5 most important stories.
-- Works offline from a cache. If an update fails, you see the last brief with a Retry banner.
+- Works offline from a cache. If an update fails, you see the last Skim with a Retry banner.
 - Sample data mode, so everything works before you add an API key.
 
 Skim was called Morning Brief. Only the visible name changed: the bundle ID, App Group, URL
@@ -56,7 +56,7 @@ Then click the newspaper icon in the menu bar.
 
 The key is stored in your Mac's **Keychain** (service `com.yulikwok.morningbrief`), never in the
 source code or any file in this repo. Saving a key turns off sample data and fetches today's
-brief straight away. You can switch sample data back on in Settings at any time.
+Skim straight away. You can switch sample data back on in Settings at any time.
 
 ## Add the widget to your desktop
 
@@ -66,7 +66,7 @@ brief straight away. You can switch sample data back on in Settings at any time.
 
 It comes in small (today's word), medium (lead story) and large (lead story, word, what's next).
 From 7 PM to 5 AM it switches to **Night Skim**: a lavender accent, the first unread story and
-"This morning's word". This uses the cached brief, so there is no extra API call at night.
+"This morning's word". This uses the cached Skim, so there is no extra API call at night.
 
 What clicking does is listed under "How it works" below. The full design is in `SPEC.md`.
 
@@ -87,7 +87,7 @@ The app follows a few simple rules, so it always does what you expect.
   start again.
 
 **Dates**
-- A story from the same day the brief was made says **Today**.
+- A story from the same day the Skim was made says **Today**.
 - One from the day before says **Yesterday**.
 - Anything older shows a short date, like **Nov 18**.
 
@@ -122,7 +122,7 @@ MorningBriefWidget/  WidgetKit extension (small, medium, large × Morning/Night)
   Atom), mixes the newest ~20 headlines and sends them to the Messages API with a JSON schema
   (structured output). The reply is checked (exactly 5 stories, exactly one "Big story", links
   must come from the feeds). If anything fails it falls back to plain headlines.
-- **Cache:** the brief is saved as `brief.json` in the App Group container, then
+- **Cache:** the Skim is saved as `brief.json` in the App Group container, then
   `WidgetCenter.shared.reloadAllTimelines()` updates the widget.
 - **Refresh:** on launch if the cache is older than today, every day at 7:00 AM, and after the
   Mac wakes. Before 7:00 AM you see "Your Skim arrives at 7:00 AM" with an option to read
