@@ -24,6 +24,9 @@ enum Theme {
     /// Kept as an alias so older call sites read clearly; same as secondary for contrast.
     static let textTertiary = textSecondary
     static let link = Color(hex: 0x7DB4FF)
+    /// Status colours in Settings ("Saved", errors).
+    static let success = Color(hex: 0x86EFAC)
+    static let error = Color(hex: 0xFCA5A5)
 
     /// Solid dark background for previews and inputs (the popover itself uses `Edition.backgroundTint`).
     static let background = Color(hex: 0x1C1C1E)
@@ -67,10 +70,18 @@ extension View {
     }
 }
 
+extension SkimTopic {
+    /// The topic's own colour: Tech yellow, Finance green, Stocks teal, Politics orange.
+    var accent: Color { Color(hex: accentHex) }
+}
+
 extension Edition {
-    /// Yellow in the morning, lavender at night. Used only for the icon, the highlighter,
-    /// the word label and the progress dashes.
-    var accent: Color { self == .morning ? Color(hex: 0xFFD43B) : Color(hex: 0xB197FC) }
+    /// Lavender, the night accent for every topic.
+    static let nightAccent = Color(hex: 0xB197FC)
+
+    /// The topic's colour by day, lavender at night. Used only for the icon, the highlighter,
+    /// the word label, the progress dashes and the streak squares.
+    func accent(for topic: SkimTopic) -> Color { self == .night ? Self.nightAccent : topic.accent }
 
     /// Background tint laid over a dark material.
     var backgroundTint: Color {
@@ -84,19 +95,10 @@ extension Edition {
 }
 
 extension EnvironmentValues {
-    /// The current edition, so any view can pick the right accent.
+    /// The current edition (morning or night).
     @Entry var edition: Edition = .morning
-}
-
-extension Topic {
-    /// Only used for status colours in Settings now; the brief itself shows topics in grey.
-    var tint: Color {
-        switch self {
-        case .ai: Color(hex: 0xC4B5FD)
-        case .robotics: Color(hex: 0x7DD3FC)
-        case .apple: Color(hex: 0xD4D4D8)
-        case .security: Color(hex: 0xFCA5A5)
-        case .bigTech: Color(hex: 0x86EFAC)
-        }
-    }
+    /// The topic being shown.
+    @Entry var skimTopic: SkimTopic = .tech
+    /// The accent for this topic and time of day. Views read `@Environment(\.accent)`.
+    var accent: Color { edition.accent(for: skimTopic) }
 }

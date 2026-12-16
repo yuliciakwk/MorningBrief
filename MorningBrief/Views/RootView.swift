@@ -20,8 +20,10 @@ struct RootView: View {
                 .transition(screenTransition)
         }
         .environment(\.panelHasRootFocus, hasKeyboardFocus)
-        // Every view below picks its accent (yellow / lavender) from this.
+        // Every view below picks its accent (the topic's colour / lavender at night) from these.
         .environment(\.edition, model.edition)
+        .environment(\.skimTopic, model.topic)
+        .animation(.easeInOut(duration: 0.25), value: model.topic)
         // Size to the content: fixed width, natural height, capped at 760pt (less on small
         // screens). The popover follows this size because AppDelegate uses `.preferredContentSize`.
         .frame(width: Theme.panelSize.width)

@@ -15,8 +15,9 @@ nonisolated enum SharedStore {
     static let log = Logger(subsystem: "com.yulikwok.morningbrief", category: "AppGroup")
 
     static let progressKey = "progress.v1"
-    static let briefFile = "brief.json"
-    static let previousBriefFile = "brief-previous.json"
+    /// Tech's files (each topic has its own: see `SkimTopic.briefFile`).
+    static let briefFile = SkimTopic.tech.briefFile
+    static let previousBriefFile = SkimTopic.tech.previousBriefFile
 
     /// `UserDefaults(suiteName:)` points at the App Group's settings instead of the app's own.
     /// Falls back to the app's own defaults if the App Group isn't set up (e.g. unsigned builds).
@@ -61,7 +62,7 @@ nonisolated enum SharedStore {
               defaults.object(forKey: progressKey) == nil
         else { return }
 
-        for file in [briefFile, previousBriefFile] {
+        for file in [briefFile, previousBriefFile] { // only Tech existed back then
             try? fm.copyItem(at: oldURL.appending(path: file), to: newURL.appending(path: file))
         }
         if let old = UserDefaults(suiteName: legacyAppGroupID) {
@@ -97,13 +98,13 @@ nonisolated enum SharedStore {
     }
 
     /// The one rule for which brief to show, used by both the panel and the widget so they always
-    /// agree: fresh sample stories in sample mode, otherwise the saved real brief (a saved sample
-    /// brief doesn't count). nil means no real brief has been saved yet.
-    static func briefToShow(useSampleData: Bool) -> Brief? {
-        if useSampleData { return SampleData.brief() }
-        let saved = loadBrief()
+    /// agree: fresh sample stories in sample mode, otherwise the topic's saved real brief (a saved
+    /// sample brief doesn't count). nil means no real brief has been saved for that topic yet.
+    static func briefToShow(_ topic: SkimTopic, useSampleData: Bool) -> Brief? {
+        if useSampleData { return SampleData.brief(topic) }
+        let saved = loadBrief(topic)
         if let saved, saved.kind != .sample { return saved }
-        let path = containerURL.appending(path: briefFile).path
+        let path = containerURL.appending(path: topic.briefFile).path
         if saved == nil, FileManager.default.fileExists(atPath: path) {
             log.error("brief.json exists at \(path, privacy: .public) but couldn't be read or decoded")
         }
@@ -112,8 +113,39 @@ nonisolated enum SharedStore {
 
     /// What the widget should show. The app always saves its sample-mode choice (see BriefModel),
     /// so the widget follows the same setting as the panel. The widget never fetches news itself.
-    static func briefForWidget() -> Brief? {
-        briefToShow(useSampleData: useSampleDataSetting == true)
+    static func briefForWidget(_ topic: SkimTopic) -> Brief? {
+        briefToShow(topic, useSampleData: useSampleDataSetting == true)
+    }
+
+    // MARK: - Topics
+
+    static let enabledTopicsKey = "topics.enabled"
+    static let politicsRegionsKey = "topics.politicsRegions"
+    static let selectedTopicKey = "topics.selected"
+
+    /// The topics switched on in Settings, in their fixed order. Tech only until changed.
+    static var enabledTopics: [SkimTopic] {
+        get {
+            let saved = (defaults.stringArray(forKey: enabledTopicsKey) ?? []).compactMap(SkimTopic.init(rawValue:))
+            let ordered = SkimTopic.allCases.filter(saved.contains)
+            return ordered.isEmpty ? SkimTopic.defaultEnabled : ordered
+        }
+        set { defaults.set(newValue.map(\.rawValue), forKey: enabledTopicsKey) }
+    }
+
+    /// Politics regions switched on in Settings. Canada and World until changed.
+    static var politicsRegions: Set<PoliticsRegion> {
+        get {
+            let saved = Set((defaults.stringArray(forKey: politicsRegionsKey) ?? []).compactMap(PoliticsRegion.init(rawValue:)))
+            return saved.isEmpty ? PoliticsRegion.defaultOn : saved
+        }
+        set { defaults.set(PoliticsRegion.allCases.filter(newValue.contains).map(\.rawValue), forKey: politicsRegionsKey) }
+    }
+
+    /// The topic last shown in the panel, so it reopens there.
+    static var selectedTopic: SkimTopic? {
+        get { defaults.string(forKey: selectedTopicKey).flatMap(SkimTopic.init(rawValue:)) }
+        set { defaults.set(newValue?.rawValue, forKey: selectedTopicKey) }
     }
 
     // MARK: - API usage
@@ -139,18 +171,20 @@ nonisolated enum SharedStore {
 
     // MARK: - Brief cache
 
-    /// The most recent brief, or nil if nothing has been fetched yet.
-    static func loadBrief() -> Brief? { load(briefFile) }
+    /// A topic's most recent brief, or nil if nothing has been fetched for it yet.
+    static func loadBrief(_ topic: SkimTopic) -> Brief? { load(topic.briefFile) }
 
-    /// The brief before the current one ("Read yesterday's Skim").
-    static func loadPreviousBrief() -> Brief? { load(previousBriefFile) }
+    /// The topic's brief before the current one.
+    static func loadPreviousBrief(_ topic: SkimTopic) -> Brief? { load(topic.previousBriefFile) }
 
-    /// Saves a new brief. If it's for a new day, the old one is kept as the previous brief.
+    /// Saves a new brief in its topic's file. If it's for a new day, the old one is kept as the
+    /// previous brief.
     static func saveBrief(_ brief: Brief) {
-        if let current = loadBrief(), current.day != brief.day, current.kind != .sample {
-            write(current, to: previousBriefFile)
+        let topic = brief.topic
+        if let current = loadBrief(topic), current.day != brief.day, current.kind != .sample {
+            write(current, to: topic.previousBriefFile)
         }
-        write(brief, to: briefFile)
+        write(brief, to: topic.briefFile)
     }
 
     private static func load(_ file: String) -> Brief? {

@@ -7,6 +7,8 @@ nonisolated struct FeedItem: Sendable, Hashable {
     var summary: String
     var source: String
     var published: Date?
+    /// The feed's category, if it has one (Politics: the region, e.g. "Canada").
+    var category: String? = nil
 }
 
 /// Parses RSS 2.0 (`<item>`) and Atom (`<entry>`) feeds with Apple's `XMLParser`.

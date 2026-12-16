@@ -228,7 +228,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     /// Handles morningbrief://open (from the widget). Also launches the app if it wasn't running.
     /// Also handles morningbrief://story/{id} (opens that story) and morningbrief://word
-    /// (opens the Word card), both tapped in the widget.
+    /// (opens the Word card), both tapped in the widget. Each can carry ?topic=… to switch topic.
     func application(_ application: NSApplication, open urls: [URL]) {
         guard let url = urls.first(where: { $0.scheme == "morningbrief" }) else { return }
         whenStatusItemIsPlaced {
@@ -238,6 +238,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     private func navigate(to url: URL) {
+        // Widget links say which topic they belong to: "…?topic=finance".
+        if let topic = SkimLink.topic(in: url) { model.selectTopic(topic) }
         if url.host == "word" {
             model.openWord() // the term, tapped in the widget
         } else if url.host == "story" {

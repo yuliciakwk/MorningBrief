@@ -23,6 +23,81 @@ From 7:00 PM to 5:00 AM the popover switches to "Night Skim" (moon SF Symbol, ac
 "Tomorrow · New Skim at 7:00 AM". No extra API call at night: everything comes from today's
 cached brief. WidgetKit timeline entries at 7 PM and 5 AM make the widget switch on its own.
 
+# Topics (Tech, Finance, Stocks, Politics)
+
+Skim covers up to four topics. Each enabled topic gets its own daily Skim: five stories, one
+lead ("Big story"), a highlight per story and its own new word. There is no "Mix" topic.
+
+## Topic model (`Shared/SkimTopic.swift`)
+Each topic has a name, an RSS feed list, an AI prompt focus, a word-of-the-day domain, its
+story categories and an accent colour:
+
+| Topic | Accent | Feeds | Categories | Word of the day |
+| --- | --- | --- | --- | --- |
+| Tech | #FFD43B yellow | Techmeme, The Verge | AI, Robotics, Apple, Security, Big Tech | a technical term ("supply chain attack") |
+| Finance | #69DB7C green | CNBC Economy, BBC Business, CBC Business, WSJ Economy, The Guardian Business, NPR Economy | Economy, Banking, Business, Jobs, Housing, Trade | a finance or economics term ("yield curve") |
+| Stocks | #3BC9DB teal | WSJ Markets, CNBC Markets, MarketWatch Top Stories, Investing.com Stock Market News, The Globe and Mail Markets | Markets, Earnings, Deals, Central banks, Companies | a stock market term ("short interest") |
+| Politics | #FFA94D orange | by region, below | Canada, US, World | a civics term ("minority government", "filibuster") |
+
+- **Stocks** is market news only. No price data or tickers in the UI, and never buy/sell/hold
+  advice, price targets or predictions. Summaries explain what happened and why it matters.
+- **Politics** uses orange on purpose: not party red or blue. Region toggles in Settings:
+  Canada, US, World (Canada and World on by default; at least one stays on). Sources are a
+  balanced mix of reputable outlets from across the spectrum, at least 4 per region:
+  - Canada: CBC Politics, Toronto Star Politics, Global News Politics, The Globe and Mail
+    Politics, Toronto Sun Politics.
+  - US: NPR Politics, Politico, The Hill, PBS NewsHour Politics, WSJ Politics, Fox News
+    Politics, Washington Examiner.
+  - World: BBC World, The Guardian World, WSJ World, Al Jazeera, DW, France 24.
+  The Politics prompt must: summarise neutrally; when a story is contested, say what each
+  side says; never give opinions or recommendations; skip opinion and editorial pieces. As a
+  second guard, links whose path contains /opinion, /columnists, /columns/, /editorial,
+  /commentary, /letters or /op-ed are dropped before the AI sees them (all topics), and so are
+  columns titled with the writer's surname in capitals ("MANDEL: …"; "BREAKING:" etc. are kept).
+- Feeds were checked on 2026-12-16. Yahoo Finance, CTV, The Telegraph and the National Post
+  politics feed did not return items and are not used.
+
+## Daily update
+- At 7:00 AM (and on launch/wake when stale) each ENABLED topic is fetched and summarised
+  once: one Claude API call per topic, run in parallel. Turning a topic on fetches it right
+  away if it has no Skim for today.
+- Each topic is cached separately in the App Group: Tech keeps `brief.json` (so existing data
+  carries over); the others use `brief-finance.json`, `brief-stocks.json`, `brief-politics.json`
+  (and `-previous` copies for "Read yesterday's Skim").
+- Each brief stores its topic. Progress is stored per brief: Tech keeps its old IDs
+  (`2026-12-16`), the others use `finance-2026-12-16` etc. A day counts toward the streak
+  when you finish any one topic.
+- Changing the Politics regions applies at the next update ("Refresh now" applies it at once).
+
+## Settings
+- A "Topics" card: one switch per topic (Tech on by default; the last enabled topic can't be
+  turned off), and under Politics the region switches.
+- "Today's Skim" shows one status line per enabled topic.
+- Enabled topics and regions are saved in the App Group so the widget can read them.
+
+## Popover
+- A small segmented switcher at the top lists only the enabled topics (hidden when only one is
+  on). The choice is remembered between launches.
+- By day the accent (icon, highlighter, "New word" label, progress dashes, streak squares) is
+  the selected topic's colour. The header still says "Morning Skim" / "Night Skim".
+- Widget links carry the topic (`morningbrief://story/{id}?topic=finance`,
+  `morningbrief://word?topic=…`, `morningbrief://open?topic=…`) and switch the popover to it.
+- The menu bar dot shows when any enabled topic has an unseen, unfinished Skim for today.
+
+## Widget
+- One topic per widget, chosen with a `WidgetConfigurationIntent` (right-click → Edit "Skim"
+  → Topic; default Tech). The kind stays `MorningBriefWidget`, so placed widgets keep working
+  and show Tech.
+- Header: icon + "Skim · {Topic}" by day ("Night Skim · {Topic}" after 7 PM), with the topic
+  name in the accent colour. Same layouts, real sizes and rules as before.
+- If the chosen topic is turned off in Settings, the widget says "Turn on {Topic} in Skim".
+- Gallery description: "Today's top stories, explained in plain words, plus a new word a day."
+
+## Night (all topics)
+After 7 PM every topic switches to Night Skim (moon icon) and the accent becomes lavender
+#B197FC for all topics. Night content follows the same rules per topic: the next unread
+story in order, "This morning's word" (that topic's word), "Still unread", and the arrival line.
+
 # Widget redesign: "Morning Skim / Night Skim" (replaces the earlier widget design)
 
 ## Design principles (follow these strictly)
@@ -37,7 +112,8 @@ cached brief. WidgetKit timeline entries at 7 PM and 5 AM make the widget switch
 - Widget background: `.containerBackground` with a dark material, tinted
   rgba(28,28,30,0.84) in the morning and rgba(24,22,36,0.88) at night.
 - Text: primary #F5F5F7, body #AEAEB2, secondary #8E8E93, header label #98989D.
-- Accent: morning #FFD43B (yellow), night #B197FC (lavender). The accent is used ONLY for
+- Accent: morning = the topic's accent (Tech #FFD43B yellow; see "Topics"), night #B197FC
+  (lavender) for every topic. The accent is used ONLY for
   the icon, the highlighter, the "New word" label and the progress dashes.
 - Headline font: SF Pro **semibold** (not rounded), slightly tightened:
   `.font(.system(size: X, weight: .semibold))` + `.tracking(-0.2)`. Body text: SF Pro regular.
@@ -53,7 +129,7 @@ cached brief. WidgetKit timeline entries at 7 PM and 5 AM make the widget switch
 ## Real widget sizes
 The prototype was drawn at ~1.6× scale. These are the real point sizes (they replace the
 prototype sizes in the sections below; the popover keeps its own larger sizes):
-- Header ("Morning Brief"/"Night Skim"): 11pt medium; icon 12pt; progress dashes 9×3pt.
+- Header ("Skim · {Topic}" / "Night Skim · {Topic}"): 11pt medium; icon 12pt; progress dashes 9×3pt.
 - Small: label 11pt; term 17pt semibold (max 2 lines); definition 11pt (max 3 lines).
 - Medium: headline 15pt semibold (max 2 lines); sentence (`widgetShort`) 12pt (max 2 lines).
 - Large: label 11pt; headline 19pt semibold (max 2 lines); summary 13pt (max 3 lines);
@@ -104,8 +180,8 @@ night background tint. Content:
 No extra API calls at night: everything comes from today's cached brief.
 
 ## Gallery
-- Name: "Skim". Description: "Today's tech stories, explained in plain words,
-  plus a new word a day." Families: small, medium, large.
+- Name: "Skim". Description: "Today's top stories, explained in plain words,
+  plus a new word a day." Families: small, medium, large. Configurable topic (see "Topics").
 
 ## Behaviour
 - Timeline entries at 5:00 AM, 7:00 AM (new brief) and 7:00 PM, plus a reload when stories

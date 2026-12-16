@@ -74,7 +74,7 @@ struct LevelCard: View {
 
 /// A GitHub-style grid of the last 4 weeks (14 columns × 2 rows) plus the current streak.
 struct StreakCard: View {
-    @Environment(\.edition) private var edition
+    @Environment(\.accent) private var accent
     let progress: ProgressState
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 5), count: 14)
@@ -116,7 +116,7 @@ struct StreakCard: View {
     }
 
     private func color(for day: ActivityDay) -> Color {
-        if day.isDone { return edition.accent }
+        if day.isDone { return accent }
         if day.isWeekend { return Color.white.opacity(0.06) } // dimmer: weekends are optional
         return Theme.dashUnread
     }

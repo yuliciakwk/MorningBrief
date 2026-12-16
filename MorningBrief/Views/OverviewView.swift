@@ -53,7 +53,7 @@ struct OverviewView: View {
                 StatusBanner(message: !model.hasAPIKey ? "Add an API key for summaries"
                                 : model.summaryError.map { "Summaries failed: \($0)" } ?? "Summaries unavailable, showing headlines",
                              actionTitle: model.hasAPIKey ? "Retry" : "Settings") {
-                    model.hasAPIKey ? model.refresh() : model.openSettings()
+                    model.hasAPIKey ? model.refresh([model.topic]) : model.openSettings()
                 }
             } else if model.isMenuBarIconHidden {
                 StatusBanner(message: "Menu bar icon is hidden", actionTitle: "Show it") { model.openMenuBarSettings() }
@@ -103,7 +103,7 @@ struct StoryRow: View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
                 // Topic in plain grey: no coloured labels (SPEC.md).
-                Text(story.isBig ? "\(story.topic.label) · Big story" : story.topic.label)
+                Text(story.isBig ? "\(story.category) · Big story" : story.category)
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
                 Text(story.title)
@@ -127,13 +127,18 @@ struct StoryRow: View {
     }
 }
 
-/// "☀ Morning Skim · · · · ·  ⚙︎" with a grey subtitle underneath. Shared by morning and night.
+/// The topic switcher (when more than one topic is on), then "☀ Morning Skim · · · · ·  ⚙︎"
+/// with a grey subtitle underneath. Shared by morning and night.
 struct PanelHeader: View {
     @Environment(BriefModel.self) private var model
     let subtitle: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            if model.enabledTopics.count > 1 {
+                TopicSwitcher()
+                    .padding(.bottom, 6)
+            }
             HStack(alignment: .center, spacing: 12) {
                 EditionLabel()
                 Spacer()
@@ -154,9 +159,28 @@ struct PanelHeader: View {
     }
 }
 
+/// A small segmented control with the enabled topics only.
+struct TopicSwitcher: View {
+    @Environment(BriefModel.self) private var model
+
+    var body: some View {
+        Picker("Topic", selection: Binding(get: { model.topic }, set: { model.selectTopic($0) })) {
+            ForEach(model.enabledTopics) { topic in
+                Text(topic.name).tag(topic)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .controlSize(.small)
+        .fixedSize()
+        .accessibilityLabel("Topic")
+    }
+}
+
 /// "New word" / "This morning's word", the term and its definition. Tapping opens its story.
 struct WordSection: View {
     @Environment(\.edition) private var edition
+    @Environment(\.accent) private var accent
     let term: Term
     var open: () -> Void
 
@@ -165,7 +189,7 @@ struct WordSection: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(edition.wordLabel)
                     .font(.system(size: 13))
-                    .foregroundStyle(edition.accent)
+                    .foregroundStyle(accent)
                 Text(term.word)
                     .font(.system(size: 17, weight: .medium))
                     .foregroundStyle(Theme.textPrimary)

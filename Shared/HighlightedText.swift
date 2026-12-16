@@ -14,10 +14,11 @@ struct HighlightedText: View {
     var baseColor: Color = Theme.textBody
 
     @Environment(\.edition) private var edition
+    @Environment(\.accent) private var accent
 
     var body: some View {
         if #available(macOS 15.0, *) {
-            marked.textRenderer(HighlighterRenderer(color: edition.accent.opacity(edition.highlightOpacity)))
+            marked.textRenderer(HighlighterRenderer(color: accent.opacity(edition.highlightOpacity)))
         } else {
             Text(fallback) // macOS 14: a full-height background instead of a marker band
         }
@@ -54,7 +55,7 @@ struct HighlightedText: View {
         before.foregroundColor = baseColor
         var phrase = AttributedString(parts.phrase)
         phrase.foregroundColor = Theme.textPrimary
-        phrase.backgroundColor = edition.accent.opacity(edition.highlightOpacity * 0.7)
+        phrase.backgroundColor = accent.opacity(edition.highlightOpacity * 0.7)
         var after = AttributedString(parts.after)
         after.foregroundColor = baseColor
         result += before + phrase + after
@@ -95,13 +96,13 @@ struct ProgressDashes: View {
     /// Popover 14×5; the widget uses 9×3.
     var dashWidth: CGFloat = 14
     var dashHeight: CGFloat = 5
-    @Environment(\.edition) private var edition
+    @Environment(\.accent) private var accent
 
     var body: some View {
         HStack(spacing: dashHeight < 4 ? 2 : 3) {
             ForEach(readFlags.indices, id: \.self) { index in
                 RoundedRectangle(cornerRadius: min(3, dashHeight / 2))
-                    .fill(readFlags[index] ? edition.accent : Theme.dashUnread)
+                    .fill(readFlags[index] ? accent : Theme.dashUnread)
                     .frame(width: dashWidth, height: dashHeight)
             }
         }
@@ -113,6 +114,7 @@ struct ProgressDashes: View {
 /// The "☀ Morning Skim" / "☾ Night Skim" label used in the widget and popover headers.
 struct EditionLabel: View {
     @Environment(\.edition) private var edition
+    @Environment(\.accent) private var accent
     /// Popover 15/15; the widget uses 11pt text with a 12pt icon.
     var textSize: CGFloat = 15
     var iconSize: CGFloat = 15
@@ -121,7 +123,7 @@ struct EditionLabel: View {
         HStack(spacing: textSize < 13 ? 4 : 6) {
             Image(systemName: edition.symbol)
                 .font(.system(size: iconSize, weight: .medium))
-                .foregroundStyle(edition.accent)
+                .foregroundStyle(accent)
                 .accessibilityHidden(true)
             Text(edition.name)
                 .font(.system(size: textSize, weight: .medium))

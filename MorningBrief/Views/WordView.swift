@@ -6,6 +6,7 @@ import SwiftUI
 struct WordView: View {
     @Environment(BriefModel.self) private var model
     @Environment(\.edition) private var edition
+    @Environment(\.accent) private var accent
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -40,7 +41,7 @@ struct WordView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(edition.wordLabel)
                 .font(.callout)
-                .foregroundStyle(edition.accent)
+                .foregroundStyle(accent)
 
             Text(term.word)
                 .headlineFont(27) // the one bold thing on this screen

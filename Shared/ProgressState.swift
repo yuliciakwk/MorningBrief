@@ -10,7 +10,7 @@ nonisolated struct ProgressState: Codable, Hashable, Sendable {
     var totalXP = 0
     /// XP earned per calendar day ("yyyy-MM-dd" → XP).
     var xpByDay: [String: Int] = [:]
-    /// Days whose brief you finished.
+    /// Days on which you finished at least one topic's brief.
     var completedDays: Set<String> = []
     /// Story IDs you've read, per brief ID.
     var readByBrief: [String: [String]] = [:]
@@ -20,6 +20,8 @@ nonisolated struct ProgressState: Codable, Hashable, Sendable {
     var resume: Resume?
     /// The last brief you opened the panel for (drives the menu bar dot).
     var lastSeenBriefID: String?
+    /// Every recent brief you've opened, one per topic per day. Optional: older saves have none.
+    var seenBriefIDs: [String]?
 
     struct Resume: Codable, Hashable, Sendable {
         var briefID: String
@@ -53,11 +55,35 @@ nonisolated struct ProgressState: Codable, Hashable, Sendable {
         if brief.stories.allSatisfy({ read.contains($0.id) }) {
             completedDays.insert(brief.day)
         }
-        // Keep only the last two weeks of read lists so the saved file stays small.
-        if readByBrief.count > 14 {
-            for key in readByBrief.keys.sorted().dropLast(14) { readByBrief[key] = nil }
+        // Keep only about two weeks of read lists (for up to four topics) so the file stays small.
+        // Sorted by the date at the end of the ID, so no topic loses its recent days first.
+        let keep = 14 * SkimTopic.allCases.count
+        if readByBrief.count > keep {
+            for key in readByBrief.keys.sorted(by: { Self.dayPart($0) < Self.dayPart($1) }).dropLast(keep) {
+                readByBrief[key] = nil
+            }
         }
         return true
+    }
+
+    /// "finance-2026-12-16-sample" → "2026-12-16".
+    static func dayPart(_ briefID: String) -> String {
+        let id = briefID.hasSuffix("-sample") ? String(briefID.dropLast(7)) : briefID
+        return String(id.suffix(10))
+    }
+
+    // MARK: - Seen (menu bar dot)
+
+    func hasSeen(_ briefID: String) -> Bool {
+        lastSeenBriefID == briefID || seenBriefIDs?.contains(briefID) == true
+    }
+
+    mutating func markSeen(_ briefID: String) {
+        guard lastSeenBriefID != briefID else { return } // nothing changes, so no save
+        lastSeenBriefID = briefID
+        var seen = seenBriefIDs ?? []
+        if !seen.contains(briefID) { seen.append(briefID) }
+        seenBriefIDs = Array(seen.suffix(4 * SkimTopic.allCases.count))
     }
 
     // MARK: - Streak

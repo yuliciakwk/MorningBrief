@@ -47,7 +47,7 @@ struct NightView: View {
         let story = model.stories[index]
         return Button { model.open(index) } label: {
             VStack(alignment: .leading, spacing: 6) {
-                Text("\(label) · \(story.topic.label)")
+                Text("\(label) · \(story.category)")
                     .font(.system(size: 14))
                     .foregroundStyle(Theme.textSecondary)
                 Text(story.title)

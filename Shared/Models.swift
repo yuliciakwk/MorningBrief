@@ -3,25 +3,11 @@ import Foundation
 // Plain data types. `nonisolated` means they aren't tied to the main actor, so the widget and
 // background tasks can create and decode them too.
 
-nonisolated enum Topic: String, Codable, CaseIterable, Sendable {
-    case ai = "AI"
-    case robotics = "Robotics"
-    case apple = "Apple"
-    case security = "Security"
-    case bigTech = "Big Tech"
-
-    var label: String { rawValue }
-
-    /// Unknown topics (for example from an older cache) fall back to Big Tech instead of failing.
-    init(from decoder: Decoder) throws {
-        let raw = try decoder.singleValueContainer().decode(String.self)
-        self = Topic(rawValue: raw) ?? .bigTech
-    }
-}
-
 /// One story in the brief. The field names match the JSON the Anthropic API returns.
 nonisolated struct Story: Codable, Identifiable, Hashable, Sendable {
-    var topic: Topic
+    /// The grey label above the headline: "AI", "Economy", "Canada"… (see `SkimTopic.categories`).
+    /// Stored under the JSON key "topic", so older caches still load.
+    var category: String
     var title: String
     /// 2–3 sentences, key facts wrapped in **markdown bold**.
     var summary: String
@@ -38,6 +24,11 @@ nonisolated struct Story: Codable, Identifiable, Hashable, Sendable {
     var widgetSummary: String? = nil
     /// ONE sentence (max 80 characters) containing `highlight`, for the medium widget.
     var widgetShort: String? = nil
+
+    enum CodingKeys: String, CodingKey {
+        case category = "topic"
+        case title, summary, simple, source, url, date, isBig, highlight, widgetSummary, widgetShort
+    }
 
     var id: String { title }
 
@@ -64,10 +55,10 @@ nonisolated struct Story: Codable, Identifiable, Hashable, Sendable {
         return sentences.first ?? widgetText
     }
 
-    /// `morningbrief://story/{id}` deep link that opens this story in the panel.
-    var deepLink: URL {
+    /// `morningbrief://story/{id}?topic=finance` deep link that opens this story in the panel.
+    func deepLink(topic: SkimTopic) -> URL {
         let encoded = id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
-        return URL(string: "morningbrief://story/\(encoded)") ?? URL(string: "morningbrief://open")!
+        return URL(string: "morningbrief://story/\(encoded)?topic=\(topic.rawValue)") ?? SkimLink.open(topic)
     }
 
     static func sentences(_ text: String) -> [String] {
@@ -89,8 +80,22 @@ nonisolated struct Term: Codable, Hashable, Sendable {
     /// One plain-English sentence using the term. Optional: older caches have none.
     var example: String? = nil
 
-    /// `morningbrief://word` opens the Word card in the panel.
-    static let deepLink = URL(string: "morningbrief://word")!
+    /// `morningbrief://word?topic=…` opens that topic's Word card in the panel.
+    static func deepLink(topic: SkimTopic) -> URL {
+        URL(string: "morningbrief://word?topic=\(topic.rawValue)")!
+    }
+}
+
+/// Links into the app (the URL scheme stays `morningbrief`).
+nonisolated enum SkimLink {
+    /// Opens the overview of a topic.
+    static func open(_ topic: SkimTopic) -> URL { URL(string: "morningbrief://open?topic=\(topic.rawValue)")! }
+
+    /// The `topic=` part of a link, if it names a known topic.
+    static func topic(in url: URL) -> SkimTopic? {
+        URLComponents(url: url, resolvingAgainstBaseURL: false)?
+            .queryItems?.first { $0.name == "topic" }?.value.flatMap(SkimTopic.init(rawValue:))
+    }
 }
 
 /// A day's brief: five stories plus where they came from.
@@ -101,6 +106,8 @@ nonisolated struct Brief: Codable, Hashable, Sendable {
         case sample      // built-in sample data
     }
 
+    /// Which topic this brief covers. Older caches have none: they were all Tech.
+    var topic: SkimTopic = .tech
     /// The day this brief is for, as "yyyy-MM-dd".
     var day: String
     var generatedAt: Date
@@ -112,8 +119,12 @@ nonisolated struct Brief: Codable, Hashable, Sendable {
     /// the Claude API when nothing changed. Optional: older caches have none.
     var headlinesHash: String? = nil
 
-    /// Progress is stored per brief, so sample data and real data never mix.
-    var id: String { kind == .sample ? "\(day)-sample" : day }
+    /// Progress is stored per brief, so sample data and real data never mix, and topics never
+    /// mix. Tech keeps the original IDs ("2026-12-16") so existing progress carries over.
+    var id: String {
+        let base = topic == .tech ? day : "\(topic.rawValue)-\(day)"
+        return kind == .sample ? "\(base)-sample" : base
+    }
     var isToday: Bool { day == DayKey.today() }
     /// The day's most important story (the "Big story"), or the first one.
     var leadStory: Story? { stories.first(where: \.isBig) ?? stories.first }
@@ -187,5 +198,24 @@ nonisolated enum DayKey {
         let parts = key.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return nil }
         return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+    }
+}
+
+nonisolated extension Brief {
+    enum CodingKeys: String, CodingKey {
+        case topic, day, generatedAt, kind, stories, term, headlinesHash
+    }
+
+    /// Written by hand (in an extension, so the memberwise init stays) only so a missing
+    /// `topic` in an older cache means Tech instead of a decoding error.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        topic = try c.decodeIfPresent(SkimTopic.self, forKey: .topic) ?? .tech
+        day = try c.decode(String.self, forKey: .day)
+        generatedAt = try c.decode(Date.self, forKey: .generatedAt)
+        kind = try c.decode(Kind.self, forKey: .kind)
+        stories = try c.decode([Story].self, forKey: .stories)
+        term = try c.decodeIfPresent(Term.self, forKey: .term)
+        headlinesHash = try c.decodeIfPresent(String.self, forKey: .headlinesHash)
     }
 }

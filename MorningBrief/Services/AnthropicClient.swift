@@ -1,6 +1,6 @@
 import Foundation
 
-/// Calls the Anthropic Messages API to turn ~20 headlines into 5 short stories.
+/// Calls the Anthropic Messages API to turn one topic's headlines into 5 short stories.
 ///
 /// There's no official Anthropic SDK for Swift, so this sends a plain HTTPS request.
 /// Docs: https://platform.claude.com/docs/en/api/messages
@@ -58,15 +58,15 @@ nonisolated struct AnthropicClient: Sendable {
         return false
     }
 
-    /// Returns the 5 stories and (if valid) the day's technical term.
-    func writeBrief(from items: [FeedItem]) async throws -> (stories: [Story], term: Term?) {
+    /// Returns the topic's 5 stories and (if valid) its word of the day. One API call.
+    func writeBrief(from items: [FeedItem], topic: SkimTopic) async throws -> (stories: [Story], term: Term?) {
         var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
         request.httpMethod = "POST"
         request.timeoutInterval = 120
         request.setValue("application/json", forHTTPHeaderField: "content-type")
         request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
         request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
-        request.httpBody = try JSONSerialization.data(withJSONObject: requestBody(items))
+        request.httpBody = try JSONSerialization.data(withJSONObject: requestBody(items, topic: topic))
 
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
@@ -85,56 +85,68 @@ nonisolated struct AnthropicClient: Sendable {
         }
         let payload = try JSONDecoder().decode(BriefPayload.self, from: Data(text.utf8))
         let stories = try Self.validated(payload.stories, allowedLinks: Set(items.map(\.link)))
+            .map { Self.knownCategory($0, topic: topic) }
         return (stories, Self.validatedTerm(payload.term, stories: stories))
     }
 
     // MARK: - Request
 
-    private func requestBody(_ items: [FeedItem]) -> [String: Any] {
+    private func requestBody(_ items: [FeedItem], topic: SkimTopic) -> [String: Any] {
         [
             "model": model,
             "max_tokens": 16000,
-            "system": Self.systemPrompt,
-            "messages": [["role": "user", "content": Self.userPrompt(items)]],
+            "system": Self.systemPrompt(topic),
+            "messages": [["role": "user", "content": Self.userPrompt(items, topic: topic)]],
             "output_config": [
                 // Summarising headlines is simple, so low effort keeps it fast and cheap.
                 "effort": "low",
                 // Structured output: the API guarantees the reply matches this JSON schema.
-                "format": ["type": "json_schema", "schema": Self.schema],
+                "format": ["type": "json_schema", "schema": Self.schema(topic)],
             ],
         ]
     }
 
-    static let systemPrompt = """
-    You write a short morning tech news brief for a busy computer science student. \
-    You only use facts that appear in the headlines and descriptions you are given; never add \
-    numbers, names or claims that aren't there.
-    """
+    static func systemPrompt(_ topic: SkimTopic) -> String {
+        """
+        \(topic.promptFocus) \
+        You only use facts that appear in the headlines and descriptions you are given; never add \
+        numbers, names or claims that aren't there.
+        """
+    }
 
-    static func userPrompt(_ items: [FeedItem]) -> String {
+    static func userPrompt(_ items: [FeedItem], topic: SkimTopic) -> String {
         let list = items.enumerated().map { index, item in
             let date = item.published?.formatted(.dateTime.month(.abbreviated).day()) ?? "unknown"
+            let region = item.category.map { " · Region: \($0)" } ?? ""
             return """
             [\(index + 1)] \(item.title)
-            Feed: \(item.source) · Date: \(date)
+            Feed: \(item.source) · Date: \(date)\(region)
             Link: \(item.link)
             Description: \(item.summary.isEmpty ? "(none)" : item.summary)
             """
         }.joined(separator: "\n\n")
 
+        let categories = topic.categories.map { "\"\($0)\"" }.joined(separator: ", ")
+        let rules = topic.promptRules.isEmpty ? "" : """
+
+        Rules for this brief:
+        \(topic.promptRules.map { "- \($0)" }.joined(separator: "\n"))
+
+        """
+
         return """
-        Here are today's tech headlines:
+        Here are today's \(topic.name.lowercased()) headlines:
 
         \(list)
-
+        \(rules)
         Pick the 5 most important and distinct stories (no two about the same event). For each one:
-        - topic: the best fit of "AI", "Robotics", "Apple", "Security", "Big Tech".
+        - topic: the best fit of \(categories).
         - title: a short, plain headline (at most 60 characters, sentence case, no clickbait).
         - summary: 2–3 sentences. Wrap the 2–3 key facts (numbers, names, what changed) in **double asterisks**.
-        - simple: the same story in plain English for someone outside tech, 2–3 sentences, with one \
+        - simple: the same story in plain English for \(topic.outsiderPhrase), 2–3 sentences, with one \
         everyday comparison. You may bold 1–2 key phrases with **double asterisks**.
         - source: the original publication. Techmeme descriptions start with "Author / Outlet :", \
-        so use that Outlet (e.g. "Julia Boorstin / CNBC :" → "CNBC"); otherwise use the feed name.
+        so use that Outlet (e.g. "Julia Boorstin / CNBC :" → "CNBC"); otherwise use the Feed name.
         - url: the item's Link, copied exactly.
         - date: the item's Date, like "Nov 18".
         - isBig: true for exactly one story, the most consequential of the day; false for the rest.
@@ -146,8 +158,7 @@ nonisolated struct AnthropicClient: Sendable {
         contains the full highlight text exactly as written.
         Order the stories from most to least important.
 
-        Also pick one term: a technical word or phrase from one of these stories that a first-year \
-        computer science student might not know (e.g. "supply chain attack").
+        Also pick one term from one of these 5 stories: \(topic.termDomain).
         - term.word: the term.
         - term.definition: what it means in plain English, at most 70 characters.
         - term.storyId: the url of the story it comes from, copied exactly.
@@ -159,7 +170,7 @@ nonisolated struct AnthropicClient: Sendable {
     /// JSON schema for the reply:
     /// `{ "stories": [ { topic, title, summary, simple, source, url, date, isBig, highlight, widgetSummary, widgetShort } ],
     ///    "term": { word, definition, storyId, example } }`.
-    static var schema: [String: Any] { [
+    static func schema(_ topic: SkimTopic) -> [String: Any] { [
         "type": "object",
         "properties": [
             "stories": [
@@ -167,7 +178,7 @@ nonisolated struct AnthropicClient: Sendable {
                 "items": [
                     "type": "object",
                     "properties": [
-                        "topic": ["type": "string", "enum": Topic.allCases.map(\.rawValue)],
+                        "topic": ["type": "string", "enum": topic.categories],
                         "title": ["type": "string"],
                         "summary": ["type": "string"],
                         "simple": ["type": "string"],
@@ -220,6 +231,13 @@ nonisolated struct AnthropicClient: Sendable {
             throw ClientError.invalid("expected exactly one big story")
         }
         return stories.map(cleanedHighlight)
+    }
+
+    /// A category outside the topic's list (it shouldn't happen with the schema) becomes the default.
+    static func knownCategory(_ story: Story, topic: SkimTopic) -> Story {
+        var story = story
+        if !topic.categories.contains(story.category) { story.category = topic.fallbackCategory }
+        return story
     }
 
     /// Keeps `highlight` only if it really appears in the summary; drops an empty widget summary.

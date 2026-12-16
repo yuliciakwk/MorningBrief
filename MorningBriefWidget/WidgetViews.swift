@@ -11,18 +11,39 @@ private enum Size {
     static let sectionGap: CGFloat = 12   // spec: 10–14pt between sections
 }
 
-/// "☀ Morning Skim" on the left, five progress dashes on the right.
+/// "☀ Skim · Finance" on the left (the topic in its accent), five progress dashes on the right.
 struct WidgetHeader: View {
     let entry: BriefEntry
 
     var body: some View {
         HStack {
-            EditionLabel(textSize: 11, iconSize: 12)
+            WidgetTopicLabel(topic: entry.topic)
             Spacer(minLength: 8)
-            // Yesterday's progress would be misleading while waiting for today's Skim.
-            if !entry.isWaitingForToday {
+            // Yesterday's progress would be misleading while waiting for today's Skim, and a topic
+            // that's switched off has nothing to show.
+            if entry.isTopicEnabled, !entry.isWaitingForToday {
                 ProgressDashes(readFlags: entry.stories.map { entry.readIDs.contains($0.id) }, dashWidth: 9, dashHeight: 3)
             }
+        }
+    }
+}
+
+/// "☀ Skim · Tech" by day, "☾ Night Skim · Tech" after 7 PM, 11pt medium with a 12pt icon.
+/// Only the icon and the topic name use the accent.
+struct WidgetTopicLabel: View {
+    @Environment(\.edition) private var edition
+    @Environment(\.accent) private var accent
+    let topic: SkimTopic
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: edition.symbol)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(accent)
+                .accessibilityHidden(true)
+            Text("\(Text(edition == .night ? "Night Skim · " : "Skim · ").foregroundStyle(Theme.headerLabel))\(Text(topic.name).foregroundStyle(accent))")
+                .font(.system(size: 11, weight: .medium))
+                .lineLimit(1)
         }
     }
 }
@@ -37,7 +58,7 @@ struct LargeBriefView: View {
                 .padding(.bottom, Size.sectionGap)
 
             if let lead = entry.lead {
-                Link(destination: lead.deepLink) {
+                Link(destination: lead.deepLink(topic: entry.topic)) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(entry.leadLabel)
                             .font(.system(size: 11))
@@ -53,7 +74,7 @@ struct LargeBriefView: View {
             }
 
             if let term = entry.brief?.term {
-                WidgetWord(term: term)
+                WidgetWord(term: term, topic: entry.topic)
                     .padding(.top, 14)
             }
 
@@ -74,7 +95,7 @@ struct MediumBriefView: View {
             WidgetHeader(entry: entry)
                 .padding(.bottom, Size.sectionGap)
             if let lead = entry.lead {
-                Link(destination: lead.deepLink) {
+                Link(destination: lead.deepLink(topic: entry.topic)) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(lead.title)
                             .headlineFont(15)
@@ -93,6 +114,7 @@ struct MediumBriefView: View {
 /// Small: just the word. No header. Tapping opens the Word card.
 struct SmallBriefView: View {
     @Environment(\.edition) private var edition
+    @Environment(\.accent) private var accent
     let entry: BriefEntry
 
     var body: some View {
@@ -101,7 +123,7 @@ struct SmallBriefView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(edition.wordLabel)
                         .font(.system(size: 11))
-                        .foregroundStyle(edition.accent)
+                        .foregroundStyle(accent)
                     Text(term.word)
                         .headlineFont(17)
                         .foregroundStyle(Theme.textPrimary)
@@ -112,11 +134,11 @@ struct SmallBriefView: View {
                         .lineLimit(3)
                     Spacer(minLength: 0)
                 }
-                .widgetURL(Term.deepLink) // the term opens the Word card
+                .widgetURL(Term.deepLink(topic: entry.topic)) // the term opens the Word card
             } else if let lead = entry.lead {
                 // No word (e.g. a headlines-only day): show the lead headline instead.
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(lead.topic.label)
+                    Text(lead.category)
                         .font(.system(size: 11))
                         .foregroundStyle(Theme.textSecondary)
                     Text(lead.title)
@@ -125,7 +147,7 @@ struct SmallBriefView: View {
                         .lineLimit(4)
                     Spacer(minLength: 0)
                 }
-                .widgetURL(lead.deepLink)
+                .widgetURL(lead.deepLink(topic: entry.topic))
             }
         }
         .leadingText()
@@ -135,13 +157,15 @@ struct SmallBriefView: View {
 /// "New word" / "This morning's word", the term and its definition (large widget).
 struct WidgetWord: View {
     @Environment(\.edition) private var edition
+    @Environment(\.accent) private var accent
     let term: Term
+    let topic: SkimTopic
 
     var body: some View {
         let content = VStack(alignment: .leading, spacing: 2) {
             Text(edition.wordLabel)
                 .font(.system(size: 10))
-                .foregroundStyle(edition.accent)
+                .foregroundStyle(accent)
             Text(term.word)
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(Theme.textPrimary)
@@ -152,7 +176,7 @@ struct WidgetWord: View {
                 .lineLimit(2)
         }
         .leadingText()
-        Link(destination: Term.deepLink) { content } // opens the Word card
+        Link(destination: Term.deepLink(topic: topic)) { content } // opens the Word card
     }
 }
 
@@ -169,14 +193,14 @@ struct BottomLines: View {
                 .padding(.bottom, 3)
 
             if entry.edition == .morning {
-                if let next = entry.otherUnread.first { line("Next up", next.title, link: next.deepLink) }
+                if let next = entry.otherUnread.first { line("Next up", next.title, link: next.deepLink(topic: entry.topic)) }
                 if entry.otherUnread.count > 1 {
                     let then = entry.otherUnread[1]
-                    line("Then", then.title, link: then.deepLink)
+                    line("Then", then.title, link: then.deepLink(topic: entry.topic))
                 }
                 if entry.otherUnread.isEmpty { line(arrivalDay, "New Skim at \(arrivalTime)", link: nil) }
             } else {
-                if let still = entry.otherUnread.first { line("Still unread", still.title, link: still.deepLink) }
+                if let still = entry.otherUnread.first { line("Still unread", still.title, link: still.deepLink(topic: entry.topic)) }
                 line(arrivalDay, "New Skim at \(arrivalTime)", link: nil)
             }
         }
