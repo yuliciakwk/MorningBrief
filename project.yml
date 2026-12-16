@@ -47,7 +47,7 @@ targets:
     info:
       path: MorningBrief/Resources/Info.plist
       properties:
-        CFBundleDisplayName: Morning Brief
+        CFBundleDisplayName: Skim
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.news
@@ -85,7 +85,7 @@ targets:
     info:
       path: MorningBriefWidget/Info.plist
       properties:
-        CFBundleDisplayName: Morning Brief
+        CFBundleDisplayName: Skim
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         MBAppGroupID: $(MB_APP_GROUP)

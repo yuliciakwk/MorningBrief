@@ -48,7 +48,7 @@ struct OverviewView: View {
             if case .failed = model.loadState {
                 StatusBanner(message: "Couldn't update", actionTitle: "Retry") { model.refresh() }
             } else if model.loadState == .loading {
-                StatusBanner(message: "Updating today's brief…")
+                StatusBanner(message: "Updating today's Skim…")
             } else if model.brief.kind == .headlines {
                 StatusBanner(message: !model.hasAPIKey ? "Add an API key for summaries"
                                 : model.summaryError.map { "Summaries failed: \($0)" } ?? "Summaries unavailable, showing headlines",
@@ -127,7 +127,7 @@ struct StoryRow: View {
     }
 }
 
-/// "☀ Morning Brief · · · · ·  ⚙︎" with a grey subtitle underneath. Shared by morning and night.
+/// "☀ Morning Skim · · · · ·  ⚙︎" with a grey subtitle underneath. Shared by morning and night.
 struct PanelHeader: View {
     @Environment(BriefModel.self) private var model
     let subtitle: String

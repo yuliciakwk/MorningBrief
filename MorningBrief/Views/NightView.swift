@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Night Brief (7:00 PM – 5:00 AM): what's left from today, built only from the cached brief.
+/// Night Skim (7:00 PM – 5:00 AM): what's left from today, built only from the cached brief.
 ///
 /// Shows the first unread story, "This morning's word", the next unread story and when tomorrow's
 /// brief arrives. If everything is read, it shows the lead story again.
@@ -31,7 +31,7 @@ struct NightView: View {
                 storyButton(picks[1], label: "Still unread", isLead: false)
             }
 
-            Label("Tomorrow · New brief at \(arrivalTime)", systemImage: "sunrise")
+            Label("Tomorrow · New Skim at \(arrivalTime)", systemImage: "sunrise")
                 .font(.system(size: 15))
                 .foregroundStyle(Theme.textSecondary)
                 .padding(.horizontal, Theme.pagePadding)

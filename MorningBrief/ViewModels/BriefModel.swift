@@ -47,7 +47,7 @@ final class BriefModel {
     var panelOpenCount = 0
     /// The tallest the panel may be on this screen (760pt, or less on small screens).
     var maxPanelHeight: CGFloat = Theme.panelSize.height
-    /// Morning Brief (5 AM – 7 PM) or Night Brief (7 PM – 5 AM). Updated on its own at 5 and 19.
+    /// Morning Skim (5 AM – 7 PM) or Night Skim (7 PM – 5 AM). Updated on its own at 5 and 19.
     var edition: Edition = .at(Date())
     var isNight: Bool { edition == .night }
 
@@ -75,7 +75,7 @@ final class BriefModel {
     @ObservationIgnored private var readTimer: Task<Void, Never>?
     /// How long a story must be on screen (with the panel open) to count as read.
     static let readDelay: Duration = .seconds(3)
-    /// The day you tapped "Read yesterday's brief", so reopening doesn't ask again.
+    /// The day you tapped "Read yesterday's Skim", so reopening doesn't ask again.
     @ObservationIgnored private var choseYesterdayOn: String?
     @ObservationIgnored private var isPanelOpen = false
     /// When we last retried summaries on our own, so a failing API isn't called more than every 30 min.
@@ -109,7 +109,7 @@ final class BriefModel {
     /// The last story in the brief, so the button says "Finish".
     func isLastStory(_ index: Int) -> Bool { index == stories.count - 1 }
 
-    /// Night Brief shows at most two stories: the first unread one and the next unread one.
+    /// Night Skim shows at most two stories: the first unread one and the next unread one.
     /// If everything is read, it shows the lead story again.
     var nightStoryIndices: [Int] {
         let unread = stories.indices.filter { !isRead(stories[$0]) }
@@ -170,7 +170,7 @@ final class BriefModel {
 
     func openSettings() { go(to: .settings) }
 
-    /// Opens System Settings → Menu Bar, where "Allow in the Menu Bar" lists Morning Brief.
+    /// Opens System Settings → Menu Bar, where "Allow in the Menu Bar" lists Skim.
     func openMenuBarSettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension") {
             NSWorkspace.shared.open(url)
@@ -205,7 +205,7 @@ final class BriefModel {
         }
     }
 
-    /// Re-checks the time of day and switches between Morning and Night Brief.
+    /// Re-checks the time of day and switches between Morning and Night Skim.
     func updateEdition(now: Date = Date()) {
         let current = Edition.at(now)
         if current != edition { edition = current }
@@ -235,7 +235,7 @@ final class BriefModel {
         scheduleEditionChanges()
     }
 
-    /// Flips to Night Brief at 7:00 PM and back at 5:00 AM, even while the panel is open.
+    /// Flips to Night Skim at 7:00 PM and back at 5:00 AM, even while the panel is open.
     private func scheduleEditionChanges() {
         editionTask?.cancel()
         editionTask = Task {
@@ -312,7 +312,7 @@ final class BriefModel {
         }
     }
 
-    /// "Read yesterday's brief" on the Not ready screen.
+    /// "Read yesterday's Skim" on the Not ready screen.
     func readPreviousBrief() {
         choseYesterdayOn = DayKey.today()
         isWaitingForToday = false

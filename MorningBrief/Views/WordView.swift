@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The Word card: today's term (bold), what it means, an example sentence,
 /// and a small "From: {headline}" link to the story it came from.
-/// Opened by tapping the term in the overview, Night Brief or the widget.
+/// Opened by tapping the term in the overview, Night Skim or the widget.
 struct WordView: View {
     @Environment(BriefModel.self) private var model
     @Environment(\.edition) private var edition

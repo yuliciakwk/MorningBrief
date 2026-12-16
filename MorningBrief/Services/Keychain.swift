@@ -31,7 +31,7 @@ nonisolated enum Keychain {
         if status == errSecItemNotFound {
             var add = baseQuery
             add[kSecValueData as String] = data
-            add[kSecAttrLabel as String] = "Morning Brief: Anthropic API key"
+            add[kSecAttrLabel as String] = "Skim: Anthropic API key"
             let addStatus = SecItemAdd(add as CFDictionary, nil)
             guard addStatus == errSecSuccess else { throw KeychainError.status(addStatus) }
         } else if status != errSecSuccess {

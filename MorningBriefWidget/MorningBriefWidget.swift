@@ -13,7 +13,7 @@ nonisolated struct BriefEntry: TimelineEntry {
     /// Stories already read, from the progress the app saved in the App Group.
     let readIDs: Set<String>
 
-    /// Decided by the entry's own time, so the 7 PM entry draws Night Brief by itself.
+    /// Decided by the entry's own time, so the 7 PM entry draws Night Skim by itself.
     var edition: Edition { Edition.at(date) }
     var stories: [Story] { brief?.stories ?? [] }
     var readCount: Int { stories.filter { readIDs.contains($0.id) }.count }
@@ -85,7 +85,7 @@ struct MorningBriefWidget: Widget {
                 // Tapping anywhere that isn't a story link opens the overview.
                 .widgetURL(URL(string: "morningbrief://open"))
         }
-        .configurationDisplayName("Morning Brief")
+        .configurationDisplayName("Skim")
         .description("Today's tech stories, explained in plain words, plus a new word a day.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled() // we add exactly 16pt ourselves (SPEC.md)
@@ -100,11 +100,11 @@ struct BriefWidgetView: View {
     var body: some View {
         Group {
             if entry.brief == nil {
-                MessageView(entry: entry, title: "Your first brief is on its way",
-                            detail: "Open Morning Brief to load today's stories.")
+                MessageView(entry: entry, title: "Your first Skim is on its way",
+                            detail: "Open Skim to load today's stories.")
             } else if entry.allRead {
                 MessageView(entry: entry, title: "You're all caught up",
-                            detail: "New brief at \(Edition.arrivalTime(on: entry.date)).")
+                            detail: "New Skim at \(Edition.arrivalTime(on: entry.date)).")
             } else {
                 switch family {
                 case .systemSmall: SmallBriefView(entry: entry)

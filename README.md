@@ -1,4 +1,4 @@
-# Morning Brief
+# Skim
 
 A small macOS menu bar app (plus a desktop widget) that gives you a short tech news brief every
 morning: 5 stories, each summarised in 2–3 sentences, with a "Explain it simply" version, and
@@ -9,6 +9,10 @@ light gamification (XP, levels and a weekday streak).
   summarises the 5 most important stories.
 - Works offline from a cache. If an update fails, you see the last brief with a Retry banner.
 - Sample data mode, so everything works before you add an API key.
+
+Skim was called Morning Brief. Only the visible name changed: the bundle ID, App Group, URL
+scheme (`morningbrief://`), Keychain service and Xcode target names still use `morningbrief`, so
+an existing widget, your progress and your saved API key carry over.
 
 Built with Swift 6 and SwiftUI for macOS 14+. The panel is SwiftUI, hosted in an AppKit
 `NSPopover` so the widget and the hotkey can open it.
@@ -58,10 +62,10 @@ brief straight away. You can switch sample data back on in Settings at any time.
 
 1. Run the app at least once from Xcode (that installs the widget extension).
 2. Right-click the desktop → **Edit Widgets…** (or open Notification Center → Edit Widgets).
-3. Search for **Morning Brief** and drag the small, medium or large size onto the desktop.
+3. Search for **Skim** and drag the small, medium or large size onto the desktop.
 
 It comes in small (today's word), medium (lead story) and large (lead story, word, what's next).
-From 7 PM to 5 AM it switches to **Night Brief**: a lavender accent, the first unread story and
+From 7 PM to 5 AM it switches to **Night Skim**: a lavender accent, the first unread story and
 "This morning's word". This uses the cached brief, so there is no extra API call at night.
 
 What clicking does is listed under "How it works" below. The full design is in `SPEC.md`.
@@ -121,8 +125,8 @@ MorningBriefWidget/  WidgetKit extension (small, medium, large × Morning/Night)
 - **Cache:** the brief is saved as `brief.json` in the App Group container, then
   `WidgetCenter.shared.reloadAllTimelines()` updates the widget.
 - **Refresh:** on launch if the cache is older than today, every day at 7:00 AM, and after the
-  Mac wakes. Before 7:00 AM you see "Your brief arrives at 7:00 AM" with an option to read
-  yesterday's brief.
+  Mac wakes. Before 7:00 AM you see "Your Skim arrives at 7:00 AM" with an option to read
+  yesterday's Skim.
 - **Progress:** one `ProgressState` value (XP, completed days, read stories, resume position) saved
   as JSON in the App Group `UserDefaults`, so the widget can show how many stories you've read.
   +20 XP per story, +40 for the Big story, a new level every 500 XP. The streak counts consecutive

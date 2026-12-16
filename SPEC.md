@@ -1,18 +1,29 @@
-# Morning Brief: design spec
+# Skim: design spec
 
 This file records design decisions that the code must follow. The original v1 spec (menu bar
 app, popover screens, gamification, data pipeline) is summarised in README.md; sections below
 take precedence where they differ.
 
+## Name
+
+The app is called **Skim** (renamed from "Morning Brief"). Its two editions are "Morning Skim"
+(5:00 AM – 7:00 PM: `sunrise` symbol, yellow #FFD43B) and "Night Skim" (7:00 PM – 5:00 AM: `moon`
+symbol, lavender #B197FC). User-facing copy calls each day's set of stories a "Skim"
+("Next Skim: tomorrow at 7:00 AM", "New Skim at 7:00 AM").
+The rename touches only what users see. These stay as they were so the installed widget, saved
+progress and the stored API key keep working: bundle IDs `com.yulikwok.morningbrief(.widget)`,
+App Group `group.com.yulikwok.morningbrief`, URL scheme `morningbrief://`, Keychain service
+`com.yulikwok.morningbrief`, Xcode target/scheme names and the `brief.json` cache file.
+
 ## Night edition (popover)
 
-From 7:00 PM to 5:00 AM the popover switches to "Night Brief" (moon SF Symbol, accent
+From 7:00 PM to 5:00 AM the popover switches to "Night Skim" (moon SF Symbol, accent
 #B197FC, panel background rgba(24,22,36,0.88)). Night content: the first unread story,
 "This morning's word" (same term as the morning), the next unread story and
-"Tomorrow · New brief at 7:00 AM". No extra API call at night: everything comes from today's
+"Tomorrow · New Skim at 7:00 AM". No extra API call at night: everything comes from today's
 cached brief. WidgetKit timeline entries at 7 PM and 5 AM make the widget switch on its own.
 
-# Widget redesign: "Morning Brief / Night Brief" (replaces the earlier widget design)
+# Widget redesign: "Morning Skim / Night Skim" (replaces the earlier widget design)
 
 ## Design principles (follow these strictly)
 - Clean and minimal, in Apple's style, but NOT a copy of Apple News.
@@ -42,7 +53,7 @@ cached brief. WidgetKit timeline entries at 7 PM and 5 AM make the widget switch
 ## Real widget sizes
 The prototype was drawn at ~1.6× scale. These are the real point sizes (they replace the
 prototype sizes in the sections below; the popover keeps its own larger sizes):
-- Header ("Morning Brief"/"Night Brief"): 11pt medium; icon 12pt; progress dashes 9×3pt.
+- Header ("Morning Brief"/"Night Skim"): 11pt medium; icon 12pt; progress dashes 9×3pt.
 - Small: label 11pt; term 17pt semibold (max 2 lines); definition 11pt (max 3 lines).
 - Medium: headline 15pt semibold (max 2 lines); sentence (`widgetShort`) 12pt (max 2 lines).
 - Large: label 11pt; headline 19pt semibold (max 2 lines); summary 13pt (max 3 lines);
@@ -65,7 +76,7 @@ the highlight, drop the words after it; if even that doesn't fit, show the sente
 without the highlight.
 
 ## Morning edition (5:00 AM – 7:00 PM)
-Header: sunrise SF Symbol (`sunrise`) in the accent + "Morning Brief" (15pt, medium, #98989D)
+Header: sunrise SF Symbol (`sunrise`) in the accent + "Morning Skim" (15pt, medium, #98989D)
 on the left; progress dashes on the right.
 
 - **Large**
@@ -83,17 +94,17 @@ on the left; progress dashes on the right.
   No header.
 
 ## Night edition (7:00 PM – 5:00 AM)
-Same layout and rules, with: moon SF Symbol (`moon`), "Night Brief", lavender accent,
+Same layout and rules, with: moon SF Symbol (`moon`), "Night Skim", lavender accent,
 night background tint. Content:
 - Large/Medium lead = the first UNREAD story of today (if all are read, show the lead
   story again with "You read everything today" as the label).
 - The word section is labelled "This morning's word" (same term; no new API call).
-- Bottom lines: "Still unread · {headline}" (or hide it if none) and "Tomorrow · New brief at 7:00 AM".
+- Bottom lines: "Still unread · {headline}" (or hide it if none) and "Tomorrow · New Skim at 7:00 AM".
 - Small: "This morning's word" + the term + definition.
 No extra API calls at night: everything comes from today's cached brief.
 
 ## Gallery
-- Name: "Morning Brief". Description: "Today's tech stories, explained in plain words,
+- Name: "Skim". Description: "Today's tech stories, explained in plain words,
   plus a new word a day." Families: small, medium, large.
 
 ## Behaviour

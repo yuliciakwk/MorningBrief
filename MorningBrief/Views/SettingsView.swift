@@ -99,7 +99,7 @@ struct SettingsView: View {
 
     private var refreshCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Today's brief")
+            Text("Today's Skim")
                 .font(.headline)
                 .foregroundStyle(Theme.textPrimary)
             Text(statusText)

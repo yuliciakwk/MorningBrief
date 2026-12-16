@@ -11,7 +11,7 @@ private enum Size {
     static let sectionGap: CGFloat = 12   // spec: 10–14pt between sections
 }
 
-/// "☀ Morning Brief" on the left, five progress dashes on the right.
+/// "☀ Morning Skim" on the left, five progress dashes on the right.
 struct WidgetHeader: View {
     let entry: BriefEntry
 
@@ -154,7 +154,7 @@ struct WidgetWord: View {
 }
 
 /// After one hairline: "Next up · …" / "Then · …" in the morning,
-/// "Still unread · …" / "Tomorrow · New brief at 7:00 AM" at night.
+/// "Still unread · …" / "Tomorrow · New Skim at 7:00 AM" at night.
 struct BottomLines: View {
     let entry: BriefEntry
 
@@ -171,10 +171,10 @@ struct BottomLines: View {
                     let then = entry.otherUnread[1]
                     line("Then", then.title, link: then.deepLink)
                 }
-                if entry.otherUnread.isEmpty { line("Tomorrow", "New brief at \(arrivalTime)", link: nil) }
+                if entry.otherUnread.isEmpty { line("Tomorrow", "New Skim at \(arrivalTime)", link: nil) }
             } else {
                 if let still = entry.otherUnread.first { line("Still unread", still.title, link: still.deepLink) }
-                line("Tomorrow", "New brief at \(arrivalTime)", link: nil)
+                line("Tomorrow", "New Skim at \(arrivalTime)", link: nil)
             }
         }
     }
@@ -192,7 +192,7 @@ struct BottomLines: View {
     private var arrivalTime: String { Edition.arrivalTime(on: entry.date) }
 }
 
-/// "You're all caught up" / "Your first brief is on its way": the header (except on small, which
+/// "You're all caught up" / "Your first Skim is on its way": the header (except on small, which
 /// has none), one headline and one quiet line, in the same fonts and colours as a story.
 struct MessageView: View {
     @Environment(\.widgetFamily) private var family

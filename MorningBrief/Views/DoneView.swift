@@ -15,7 +15,7 @@ struct DoneView: View {
                 Text("You're caught up.")
                     .headlineFont(32)
                     .foregroundStyle(Theme.textPrimary)
-                Text("Next brief: tomorrow at 7:00 AM")
+                Text("Next Skim: tomorrow at 7:00 AM")
                     .font(.callout)
                     .foregroundStyle(Theme.textTertiary)
             }
@@ -106,7 +106,7 @@ struct StreakCard: View {
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(progress.recentDays().filter(\.isDone).count) briefs finished in the last 4 weeks")
+            .accessibilityLabel("\(progress.recentDays().filter(\.isDone).count) Skims finished in the last 4 weeks")
 
             Text("Weekends off don't break your streak.")
                 .font(.caption)

@@ -69,7 +69,7 @@ struct RootView: View {
     }
 
     private var showsNotReady: Bool {
-        // At night we show Night Brief from the cached brief instead of "Not ready yet".
+        // At night we show Night Skim from the cached brief instead of "Not ready yet".
         model.isWaitingForToday && !model.isNight && model.screen != .settings
     }
 

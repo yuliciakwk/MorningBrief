@@ -107,13 +107,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             Task { @MainActor in self?.observeUnreadDot() }
         }
         statusItem.button?.image = Self.statusImage(withDot: showDot)
-        statusItem.button?.setAccessibilityLabel(showDot ? "Morning Brief, new brief ready" : "Morning Brief")
+        statusItem.button?.setAccessibilityLabel(showDot ? "Skim, new Skim ready" : "Skim")
+        statusItem.button?.toolTip = showDot ? "Skim: new Skim ready" : "Skim"
     }
 
     /// The newspaper SF Symbol, optionally with a small dot in the top-right corner.
     static func statusImage(withDot: Bool) -> NSImage? {
         let config = NSImage.SymbolConfiguration(pointSize: 15, weight: .regular)
-        guard let symbol = NSImage(systemSymbolName: "newspaper", accessibilityDescription: "Morning Brief")?
+        guard let symbol = NSImage(systemSymbolName: "newspaper", accessibilityDescription: "Skim")?
             .withSymbolConfiguration(config) else { return nil }
         guard withDot else {
             symbol.isTemplate = true // lets macOS tint it for light/dark menu bars

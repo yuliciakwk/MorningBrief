@@ -135,7 +135,7 @@ nonisolated enum SharedStore {
     /// The most recent brief, or nil if nothing has been fetched yet.
     static func loadBrief() -> Brief? { load(briefFile) }
 
-    /// The brief before the current one ("read yesterday's brief").
+    /// The brief before the current one ("Read yesterday's Skim").
     static func loadPreviousBrief() -> Brief? { load(previousBriefFile) }
 
     /// Saves a new brief. If it's for a new day, the old one is kept as the previous brief.

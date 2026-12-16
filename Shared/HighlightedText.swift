@@ -109,7 +109,7 @@ struct ProgressDashes: View {
     }
 }
 
-/// The "☀ Morning Brief" / "☾ Night Brief" label used in the widget and popover headers.
+/// The "☀ Morning Skim" / "☾ Night Skim" label used in the widget and popover headers.
 struct EditionLabel: View {
     @Environment(\.edition) private var edition
     /// Popover 15/15; the widget uses 11pt text with a 12pt icon.

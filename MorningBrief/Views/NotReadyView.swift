@@ -15,12 +15,12 @@ struct NotReadyView: View {
                 .font(.callout.weight(.medium))
                 .foregroundStyle(Theme.textSecondary)
                 .padding(.bottom, 8)
-            Text("Your brief arrives at \(arrivalTime).")
+            Text("Your Skim arrives at \(arrivalTime).")
                 .headlineFont(32)
                 .foregroundStyle(Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, 32)
-            Button("Read yesterday's brief") { model.readPreviousBrief() }
+            Button("Read yesterday's Skim") { model.readPreviousBrief() }
                 .buttonStyle(SecondaryButtonStyle())
                 .padding(.bottom, Theme.pagePadding)
         }

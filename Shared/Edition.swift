@@ -1,6 +1,6 @@
 import Foundation
 
-/// Morning Brief (5:00 AM – 7:00 PM) or Night Brief (7:00 PM – 5:00 AM).
+/// Morning Skim (5:00 AM – 7:00 PM) or Night Skim (7:00 PM – 5:00 AM).
 /// Both read the same cached brief; only the presentation changes, so night costs no API call.
 nonisolated enum Edition: String, Sendable {
     case morning
@@ -16,7 +16,7 @@ nonisolated enum Edition: String, Sendable {
         return hour >= nightStartHour || hour < nightEndHour ? .night : .morning
     }
 
-    var name: String { self == .morning ? "Morning Brief" : "Night Brief" }
+    var name: String { self == .morning ? "Morning Skim" : "Night Skim" }
     var symbol: String { self == .morning ? "sunrise" : "moon" }
     var wordLabel: String { self == .morning ? "New word" : "This morning's word" }
 
