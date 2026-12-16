@@ -76,10 +76,24 @@ story categories and an accent colour:
 - Enabled topics and regions are saved in the App Group so the widget can read them.
 
 ## Popover
-- A small segmented switcher at the top lists only the enabled topics (hidden when only one is
-  on). The choice is remembered between launches.
+- Topic tabs at the top list only the enabled topics (the row is hidden when only one is on).
+  The choice is remembered between launches. They are custom "underline" tabs, not the native
+  segmented control:
+  - A row of plain text buttons, 20pt apart, left-aligned, with a 1pt divider (#2C2C2E) under
+    the whole row.
+  - Unselected: 14pt regular, #8E8E93; on hover #C7C7CC. Pointing-hand cursor.
+  - Selected: 14pt semibold, #F5F5F7, with a 2pt underline in that topic's accent (Tech
+    #FFD43B, Finance #69DB7C, Stocks #3BC9DB, Politics #FFA94D) sitting on top of the divider.
+    The underline stays in the topic's colour at night too.
+  - The underline slides between tabs (`matchedGeometryEffect`, ~0.2s ease-out); with Reduce
+    Motion it fades instead.
+  - No system blue, background pill, separators or focus ring, except the app's own focus mark
+    when a tab is reached with the keyboard.
+  - ⌘1–⌘4 pick the 1st–4th visible tab.
 - By day the accent (icon, highlighter, "New word" label, progress dashes, streak squares) is
-  the selected topic's colour. The header still says "Morning Skim" / "Night Skim".
+  the selected topic's colour. The header still says "Morning Skim" / "Night Skim", and in the
+  popover that label is in the accent too (topic colour by day, lavender #B197FC at night).
+  The widget header label stays #98989D.
 - Widget links carry the topic (`morningbrief://story/{id}?topic=finance`,
   `morningbrief://word?topic=…`, `morningbrief://open?topic=…`) and switch the popover to it.
 - The menu bar dot shows when any enabled topic has an unseen, unfinished Skim for today.

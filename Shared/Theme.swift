@@ -39,6 +39,10 @@ enum Theme {
     static let hairline = Color.white.opacity(0.08)
     static let dashUnread = Color.white.opacity(0.18)
 
+    // Topic tabs (popover)
+    static let tabDivider = Color(hex: 0x2C2C2E)
+    static let tabHover = Color(hex: 0xC7C7CC)
+
     // Buttons
     static let primaryButton = Color(hex: 0xF5F5F7)
     static let primaryButtonText = Color(hex: 0x1C1C1E)

@@ -125,9 +125,10 @@ struct EditionLabel: View {
                 .font(.system(size: iconSize, weight: .medium))
                 .foregroundStyle(accent)
                 .accessibilityHidden(true)
+            // Popover only: the label takes the accent (topic colour by day, lavender at night).
             Text(edition.name)
                 .font(.system(size: textSize, weight: .medium))
-                .foregroundStyle(Theme.headerLabel)
+                .foregroundStyle(accent)
         }
     }
 }

@@ -137,7 +137,7 @@ struct PanelHeader: View {
         VStack(alignment: .leading, spacing: 6) {
             if model.enabledTopics.count > 1 {
                 TopicSwitcher()
-                    .padding(.bottom, 6)
+                    .padding(.bottom, 8)
             }
             HStack(alignment: .center, spacing: 12) {
                 EditionLabel()
@@ -159,21 +159,83 @@ struct PanelHeader: View {
     }
 }
 
-/// A small segmented control with the enabled topics only.
+/// Underline tabs with the enabled topics only: plain text buttons on a 1pt divider, with the
+/// selected topic underlined in its accent. The underline slides between tabs (fades with
+/// Reduce Motion). ⌘1–⌘4 pick the topic in that position.
 struct TopicSwitcher: View {
     @Environment(BriefModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var underline
 
     var body: some View {
-        Picker("Topic", selection: Binding(get: { model.topic }, set: { model.selectTopic($0) })) {
-            ForEach(model.enabledTopics) { topic in
-                Text(topic.name).tag(topic)
+        HStack(spacing: 20) {
+            ForEach(Array(model.enabledTopics.enumerated()), id: \.element) { index, topic in
+                let isSelected = topic == model.topic
+                Button {
+                    model.selectTopic(topic)
+                } label: {
+                    Text(topic.name)
+                }
+                .buttonStyle(TopicTabStyle(isSelected: isSelected, accent: topic.accent,
+                                           underline: underline, reduceMotion: reduceMotion))
+                .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
+                .help("\(topic.name) (⌘\(index + 1))")
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .controlSize(.small)
-        .fixedSize()
+        // Animate only the tab row (not the stories below) when the topic changes.
+        .animation(.easeOut(duration: reduceMotion ? 0.15 : 0.2), value: model.topic)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(alignment: .bottom) {
+            Rectangle().fill(Theme.tabDivider).frame(height: 1)
+        }
+        .accessibilityElement(children: .contain)
         .accessibilityLabel("Topic")
+    }
+}
+
+/// One underline tab. Hover brightens unselected text; the shared InteractiveButton adds the
+/// pointing-hand cursor and a focus mark only when the tab is reached with the keyboard.
+private struct TopicTabStyle: ButtonStyle {
+    let isSelected: Bool
+    let accent: Color
+    let underline: Namespace.ID
+    let reduceMotion: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        InteractiveButton(configuration: configuration, cornerRadius: 4, pressedScale: 1) { hovered in
+            configuration.label
+                .font(.system(size: 14, weight: isSelected ? .semibold : .regular))
+                .foregroundStyle(isSelected ? Theme.textPrimary : hovered ? Theme.tabHover : Theme.textSecondary)
+                // Reserve the semibold width so the row doesn't shift when the selection moves.
+                .background(alignment: .leading) {
+                    configuration.label.font(.system(size: 14, weight: .semibold)).hidden()
+                }
+                .padding(.top, 4)
+                .padding(.bottom, 9)
+                .overlay(alignment: .bottom) {
+                    if isSelected {
+                        Rectangle()
+                            .fill(accent)
+                            .frame(height: 2)
+                            .modifier(SlidingUnderline(namespace: underline, slides: !reduceMotion))
+                    }
+                }
+        }
+    }
+}
+
+/// Slides the underline between tabs, or lets it fade in place when Reduce Motion is on.
+private struct SlidingUnderline: ViewModifier {
+    let namespace: Namespace.ID
+    let slides: Bool
+
+    func body(content: Content) -> some View {
+        if slides {
+            content.matchedGeometryEffect(id: "topicUnderline", in: namespace)
+        } else {
+            content.transition(.opacity)
+        }
     }
 }
 
